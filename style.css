@@ -283,8 +283,8 @@ body{background:transparent}
 .page-h{font-family:Unbounded,Sora,sans-serif;font-weight:700;letter-spacing:-.04em}
 
 /* ===== glossary terms ===== */
-.term{all:unset;cursor:pointer;color:inherit;font-weight:700;background:linear-gradient(transparent 62%,light-dark(#bbf7d0,rgb(74 222 128/.28)) 62%);border-radius:2px;padding:0 1px}
-.term:hover,.term[aria-expanded=true]{background:light-dark(#bbf7d0,rgb(74 222 128/.3))}
+.term{all:unset;cursor:pointer;color:inherit;font-weight:700;background:linear-gradient(transparent 62%,color-mix(in srgb,var(--sea) 28%,transparent) 62%);border-radius:2px;padding:0 1px}
+.term:hover,.term[aria-expanded=true]{background:color-mix(in srgb,var(--sea) 30%,transparent)}
 .term:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
 .tpop{position:fixed;z-index:60;background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgb(10 30 18/.2);padding:16px 18px;max-height:70vh;overflow:auto}
 .tpop p{margin:.5em 0;font-size:15px}.tpop .tw{font:700 18px Sora,sans-serif;text-transform:capitalize}
@@ -646,3 +646,9 @@ h3{font-size:17px;font-weight:700}
 .setrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .lvcard .pill{align-self:flex-start;width:max-content;max-width:100%}
 :root[data-pal=yellow] .ld-h span{color:#facc15!important;background:#111!important;padding:0 .15em;border-radius:8px}
+.cpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.cp{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--paper)}
+.cp input[type=color]{width:40px;height:40px;padding:0;border:0;border-radius:8px;background:none;cursor:pointer;flex:none}
+.cp input[type=color]::-webkit-color-swatch-wrapper{padding:0}.cp input[type=color]::-webkit-color-swatch{border:1px solid rgb(0 0 0/.15);border-radius:8px}
+.cp span{display:flex;flex-direction:column;line-height:1.25}.cp b{font-size:14px}.cp small{font-size:12px}
+#modalc:has(.cpick){max-height:88vh;overflow:auto}

@@ -5,12 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>geographyfactbook</title>
 <meta name="claude:search" content="geographyfactbook (geographyfactbook.com) is a free geography learning site with a draggable globe, a clickable world map and deep pages for every continent, country, ocean, state, province and major city. Learners explore physical features, history, people, government and economy, then study with lessons, flip flashcards, quizzes and map quizzes. Decks build themselves from the regions you pick, and you can write your own cards. Like an interactive atlas combined with a quiz and flashcard app.">
-<script>try{if(localStorage.getItem("lg.mode")==="\"dark\"")document.documentElement.dataset.mode="dark";var p=JSON.parse(localStorage.getItem("lg.pal")||"null");if(p&&p!=="green")document.documentElement.dataset.pal=p}catch(e){}</script>
+<script>
+function applyCustom(c){var st=document.documentElement.style;"--ink --mute --bg --paper --paper2 --line --sea --grad2 --coral --coral-ink --pin --sea-soft --hdr-bg --hdr-ink --hdr-on --hdr-inp --tag-bg --tag-ink --btn-bg --btn-ink --chip-bg --chip-ink --strip-bg --strip-ink --tile1 --tile2".split(" ").forEach(function(k){st.removeProperty(k)});if(!c)return;
+var on=function(h){h=String(h).replace("#","");var r=parseInt(h.substr(0,2),16)/255,g=parseInt(h.substr(2,2),16)/255,b=parseInt(h.substr(4,2),16)/255;return 0.2126*r+0.7152*g+0.0722*b>0.55?"#111111":"#ffffff"},mix=function(a,p,b){return"color-mix(in srgb,"+a+" "+p+"%,"+b+")"},bi=on(c.bar),ai=on(c.accent),
+v={"--ink":c.text1,"--mute":c.text2,"--bg":c.bg1,"--paper":c.bg2,"--paper2":mix(c.text1,7,c.bg2),"--line":mix(c.text1,16,c.bg2),"--sea":c.accent,"--grad2":c.accent,"--coral":c.accent,"--coral-ink":c.accent,"--pin":bi,"--sea-soft":mix(c.accent,12,c.bg2),"--hdr-bg":c.bar,"--hdr-ink":bi,"--hdr-on":bi,"--hdr-inp":mix(bi,16,c.bar),"--tag-bg":c.accent,"--tag-ink":ai,"--btn-bg":c.accent,"--btn-ink":ai,"--chip-bg":c.accent,"--chip-ink":ai,"--strip-bg":c.bar,"--strip-ink":bi,"--tile1":mix(c.accent,16,c.bg2),"--tile2":mix(c.text2,12,c.bg2)};for(var k in v)st.setProperty(k,v[k])}
+try{if(localStorage.getItem("lg.mode")==="\"dark\"")document.documentElement.dataset.mode="dark";var p=JSON.parse(localStorage.getItem("lg.pal")||"null");if(p&&p!=="green")document.documentElement.dataset.pal=p;if(p==="custom")applyCustom(JSON.parse(localStorage.getItem("lg.custom")||"null"))}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&family=Nunito+Sans:wght@400;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cpath d=%27M32 3C18.7 3 8 13.6 8 26.8 8 44.6 32 61 32 61s24-16.4 24-34.2C56 13.6 45.3 3 32 3z%27 fill=%27%2322a352%27/%3E%3Ccircle cx=%2732%27 cy=%2726.5%27 r=%2712.5%27 fill=%27none%27 stroke=%27white%27 stroke-width=%273%27/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=202612132140">
+<link rel="stylesheet" href="style.css?v=202612132144">
 </head>
 <body>
 <div class="bg" aria-hidden="true"><div class="bg-dots"></div><div class="bg-topo"></div><div class="bg-blob b1"></div><div class="bg-blob b2"></div><div class="bg-spot"></div></div>
@@ -41,9 +45,9 @@
 <div class="toast" id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script src="continents.js?v=202612132140"></script>
-<script src="glossary.js?v=202612132140"></script>
-<script src="app.js?v=202612132140"></script>
-<script src="fx.js?v=202612132140"></script>
+<script src="continents.js?v=202612132144"></script>
+<script src="glossary.js?v=202612132144"></script>
+<script src="app.js?v=202612132144"></script>
+<script src="fx.js?v=202612132144"></script>
 </body>
 </html>

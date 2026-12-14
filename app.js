@@ -1101,7 +1101,7 @@ function avatar(size = 36) {
   const e = eqd(), fr = IID[e.frame];
   return `<span class="ava ${fr ? 'has-frame' : ''}" style="--s:${size}px;${fr ? `--fbg:${fr.bg}` : ''}">${cardArt(IID[e.pfp])}</span>`;
 }
-function applyAccent() { const a = IID[eqd().accent], r = document.documentElement; if (a) { r.style.setProperty('--sea', a.a); r.style.setProperty('--grad2', a.b); } else { r.style.removeProperty('--sea'); r.style.removeProperty('--grad2'); } }
+function applyAccent() { const a = IID[eqd().accent], r = document.documentElement; if (a) { r.style.setProperty('--sea', a.a); r.style.setProperty('--grad2', a.b); } else if (r.dataset.pal === 'custom') applyCustom(store.get('custom', null)); else { r.style.removeProperty('--sea'); r.style.removeProperty('--grad2'); } }
 function renderMe() {
   const el = $('#meChip'); if (!el) return; const L = levelInfo(), pk = packsLeft();
   el.innerHTML = `${avatar(30)}<span class="me-t"><b>Level ${L.lv}</b><span class="me-bar"><i style="width:${Math.round(L.rem / L.need * 100)}%"></i></span></span>${pk ? `<span class="me-pk" title="Packs to open">${pk}</span>` : ''}`;
@@ -1464,22 +1464,36 @@ function cardModal(front, back) {
   const setMode = m => { document.documentElement.dataset.mode = m; store.set('mode', m); $('#modeBtn').setAttribute('aria-pressed', m === 'dark'); $('#modeBtn').title = m === 'dark' ? 'Light mode' : 'Dark mode'; };
   setMode(store.get('mode', 'light'));
   $('#modeBtn').onclick = () => setMode(document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark');
+  const CSLOTS = [['text1', 'Text 1', 'Main text'], ['text2', 'Text 2', 'Secondary text'], ['bg1', 'Background 1', 'Page background'], ['bg2', 'Background 2', 'Cards and panels'], ['accent', 'Accent', 'Buttons, links and highlights'], ['bar', 'Top bar', 'The bar at the top']];
+  const hex = v => { const m = String(v).match(/\d+(\.\d+)?/g); if (!m || String(v).startsWith('#')) return String(v).startsWith('#') ? String(v).slice(0, 7) : '#000000'; return '#' + m.slice(0, 3).map(n => (+n | 0).toString(16).padStart(2, '0')).join(''); };
+  const fromCurrent = () => { const cs = getComputedStyle(document.documentElement), bar = getComputedStyle($('.top') || document.body).backgroundColor; return { text1: hex(cs.getPropertyValue('--ink').trim() || '#14201a'), text2: hex(cs.getPropertyValue('--mute').trim() || '#5f6d66'), bg1: hex(getComputedStyle(document.body).backgroundColor), bg2: hex(cs.getPropertyValue('--paper').trim() || '#ffffff'), accent: hex(getComputedStyle($('.btn.pri') || document.body).backgroundColor !== 'rgba(0, 0, 0, 0)' ? cs.getPropertyValue('--sea').trim() : '#16a34a'), bar: hex(bar) }; };
+  const custom = () => store.get('custom', null) || { text1: '#1b2430', text2: '#5b6675', bg1: '#e8eef5', bg2: '#ffffff', accent: '#e4572e', bar: '#1b2430' };
   const THEMES = [
     ['green', 'Original green', ['#ffffff', '#f5f7f6', '#16a34a', '#ecfdf3'], ['#16a34a', '#0d9488', '#ffffff']],
     ['yellow', 'Yellow, black & white', ['#111111', '#fde047', '#111111', '#fffbea'], ['#facc15', '#111111', '#ffffff']],
     ['tomato', 'Gray & tomato', ['#ff6347', '#dedede', '#ff6347', '#ffe1da'], ['#ff6347', '#dedede', '#f7f7f7']],
     ['steel', 'Steel blue & violet', ['linear-gradient(90deg,#4682b4,#8a2be2)', '#d6e2f0', 'linear-gradient(90deg,#4682b4,#8a2be2)', '#e5d6fa'], ['#4682b4', '#8a2be2', '#d6e2f0']],
     ['metal', 'Metallic blue', ['linear-gradient(90deg,#14283d,#2f5d8a 60%,#8fb0cf)', 'linear-gradient(180deg,#d9e3ee,#b9c9db)', 'linear-gradient(135deg,#1e3d5c,#5b86b0 55%,#b7cbe0)', '#dfe8f1'], ['#1e3d5c', '#5b86b0', '#b7cbe0']],
-    ['earthy', 'Earthy & serene', ['#5b6770', '#e9dcc3', 'linear-gradient(90deg,#4f7942,#5fa8d3)', '#d9c8a6'], ['#e9dcc3', '#5b6770', '#5fa8d3', '#4f7942']]
+    ['earthy', 'Earthy & serene', ['#5b6770', '#e9dcc3', 'linear-gradient(90deg,#4f7942,#5fa8d3)', '#d9c8a6'], ['#e9dcc3', '#5b6770', '#5fa8d3', '#4f7942']],
+    ['custom', 'My custom colours', null, null]
   ];
-  const setPal = k => { if (k === 'green') delete document.documentElement.dataset.pal; else document.documentElement.dataset.pal = k; store.set('pal', k); };
+  const setPal = k => { const r = document.documentElement; if (k === 'green') delete r.dataset.pal; else r.dataset.pal = k; store.set('pal', k); applyCustom(k === 'custom' ? custom() : null); };
   const openSettings = () => {
     const cur = store.get('pal', 'green');
     modal(`<h2>Settings</h2><h3 style="margin:16px 0 0;font-size:16px">Colour theme</h3><p class="mute small" style="margin:4px 0 0">Changes the colours everywhere on the site. Saved in this browser.</p>
-      <div class="themes" role="radiogroup" aria-label="Colour theme">${THEMES.map(([k, n, p, sw]) => `<button class="th ${k === cur ? 'on' : ''}" data-th="${k}" role="radio" aria-checked="${k === cur}"><div class="th-prev" style="background:${p[1]}"><div class="th-bar" style="background:${p[0]}"></div><div class="th-btn" style="background:${p[2]}"></div><div class="th-tile" style="background:${p[3]}"></div></div><div class="th-sw">${sw.map(c => `<i style="background:${c}"></i>`).join('')}</div><b>${esc(n)}</b></button>`).join('')}</div>
+      <div class="themes" role="radiogroup" aria-label="Colour theme">${THEMES.map(([k, n, p, sw]) => { if (!p) { const c = custom(); p = [c.bar, c.bg1, c.accent, c.bg2]; sw = [c.text1, c.text2, c.bg1, c.accent]; } return `<button class="th ${k === cur ? 'on' : ''}" data-th="${k}" role="radio" aria-checked="${k === cur}"><div class="th-prev" style="background:${p[1]}"><div class="th-bar" style="background:${p[0]}"></div><div class="th-btn" style="background:${p[2]}"></div><div class="th-tile" style="background:${p[3]}"></div></div><div class="th-sw">${sw.map(c => `<i style="background:${c}"></i>`).join('')}</div><b>${esc(n)}</b></button>`; }).join('')}</div>
+      <h3 style="margin:18px 0 0;font-size:16px">Custom colours</h3><p class="mute small" style="margin:4px 0 10px">Pick your own. Changes show straight away and switch you to your custom theme.</p>
+      <div class="cpick">${CSLOTS.map(([k, n, d]) => `<label class="cp"><input type="color" data-ck="${k}" value="${esc(custom()[k])}"><span><b>${esc(n)}</b><small class="mute">${esc(d)}</small></span></label>`).join('')}</div>
+      <div class="row" style="margin:8px 0 4px"><button class="btn sm" id="cpUse">Use my custom colours</button><button class="btn sm" id="cpReset">Start from current theme</button></div>
       <div class="setrow"><div><b>Dark mode</b><div class="mute small">Dark backgrounds, same theme colours.</div></div><button class="btn sm" id="setDark">${document.documentElement.dataset.mode === 'dark' ? 'Turn off' : 'Turn on'}</button></div>
       <div class="row" style="justify-content:flex-end"><button class="btn pri" data-close>Done</button></div>`, close => {
       $$('#modalc [data-th]').forEach(b => b.onclick = () => { setPal(b.dataset.th); $$('#modalc [data-th]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); route(); });
+      const markOn = k => $$('#modalc [data-th]').forEach(x => { x.classList.toggle('on', x.dataset.th === k); x.setAttribute('aria-checked', x.dataset.th === k); });
+      $$('#modalc [data-ck]').forEach(i => i.oninput = () => { const c = custom(); c[i.dataset.ck] = i.value; store.set('custom', c); setPal('custom'); markOn('custom'); paintCustom(); });
+      const paintCustom = () => { const c = custom(), t = $('#modalc [data-th=custom]'); if (!t) return; t.querySelector('.th-prev').style.background = c.bg1; t.querySelector('.th-bar').style.background = c.bar; t.querySelector('.th-btn').style.background = c.accent; t.querySelector('.th-tile').style.background = c.bg2; t.querySelectorAll('.th-sw i').forEach((e, n) => e.style.background = [c.text1, c.text2, c.bg1, c.accent][n]); };
+      $$('#modalc [data-ck]').forEach(i => i.onchange = () => route());
+      $('#cpUse').onclick = () => { setPal('custom'); markOn('custom'); route(); };
+      $('#cpReset').onclick = () => { const c = fromCurrent(); store.set('custom', c); $$('#modalc [data-ck]').forEach(i => i.value = c[i.dataset.ck]); paintCustom(); setPal('custom'); markOn('custom'); route(); };
       $('#setDark').onclick = () => { $('#modeBtn').click(); $('#setDark').textContent = document.documentElement.dataset.mode === 'dark' ? 'Turn off' : 'Turn on'; route(); };
     });
   };
