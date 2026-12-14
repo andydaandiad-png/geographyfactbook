@@ -331,7 +331,7 @@ function viewLanding(live) {
   app.innerHTML = `
   <header class="ld-top"><a class="logo" href="#welcome">${$('.top .logo').innerHTML}</a>
     <nav class="ld-links"><a href="#" data-to="ld-features">Features</a><a href="#" data-to="ld-how">How it works</a></nav>
-    <button class="mode" id="ldMode" type="button" aria-label="Switch dark mode">${$('#modeBtn').innerHTML}</button>
+    <button class="mode" id="ldMode" type="button" aria-label="Switch dark mode">${$('#modeBtn').innerHTML}</button><button class="setbtn" id="ldSet" type="button" aria-label="Settings">${$('#setBtn').innerHTML}</button>
     <a class="btn pri ld-open" href="#home">Open app <span aria-hidden="true">→</span></a></header>
   <section class="ld-hero">
     <div class="ld-copy">
@@ -371,6 +371,7 @@ function viewLanding(live) {
   <footer class="ld-foot"><span>geographyfactbook.com</span><span>Data: CIA World Factbook, GeoNames, Natural Earth. An independent learning site, not affiliated with the CIA.</span></footer>`;
   $$('[data-to]').forEach(a => a.onclick = e => { e.preventDefault(); document.getElementById(a.dataset.to)?.scrollIntoView({ behavior: 'smooth' }); });
   $('#ldMode').onclick = () => $('#modeBtn').click();
+  $('#ldSet').onclick = () => $('#setBtn').click();
   globe($('#globe'), live);
   load50().then(() => { if (!live()) return; mapBox($('#ldmap'), { feats: D.f50, proj: ccFocus(['FR', 'DE', 'IT', 'ES', 'PL', 'GB', 'SE', 'GR']), hl: new Set(['IT']), rings: ['IT'], dots: [[41.9, 12.5, 'Rome']], label: 'Map preview' }); });
 }
@@ -1463,6 +1464,26 @@ function cardModal(front, back) {
   const setMode = m => { document.documentElement.dataset.mode = m; store.set('mode', m); $('#modeBtn').setAttribute('aria-pressed', m === 'dark'); $('#modeBtn').title = m === 'dark' ? 'Light mode' : 'Dark mode'; };
   setMode(store.get('mode', 'light'));
   $('#modeBtn').onclick = () => setMode(document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark');
+  const THEMES = [
+    ['green', 'Original green', ['#ffffff', '#f5f7f6', '#16a34a', '#ecfdf3'], ['#16a34a', '#0d9488', '#ffffff']],
+    ['yellow', 'Yellow, black & white', ['#111111', '#fde047', '#111111', '#fffbea'], ['#facc15', '#111111', '#ffffff']],
+    ['tomato', 'Gray & tomato', ['#ff6347', '#dedede', '#ff6347', '#ffe1da'], ['#ff6347', '#dedede', '#f7f7f7']],
+    ['steel', 'Steel blue & violet', ['linear-gradient(90deg,#4682b4,#8a2be2)', '#d6e2f0', 'linear-gradient(90deg,#4682b4,#8a2be2)', '#e5d6fa'], ['#4682b4', '#8a2be2', '#d6e2f0']],
+    ['metal', 'Metallic blue', ['linear-gradient(90deg,#14283d,#2f5d8a 60%,#8fb0cf)', 'linear-gradient(180deg,#d9e3ee,#b9c9db)', 'linear-gradient(135deg,#1e3d5c,#5b86b0 55%,#b7cbe0)', '#dfe8f1'], ['#1e3d5c', '#5b86b0', '#b7cbe0']],
+    ['earthy', 'Earthy & serene', ['#5b6770', '#e9dcc3', 'linear-gradient(90deg,#4f7942,#5fa8d3)', '#d9c8a6'], ['#e9dcc3', '#5b6770', '#5fa8d3', '#4f7942']]
+  ];
+  const setPal = k => { if (k === 'green') delete document.documentElement.dataset.pal; else document.documentElement.dataset.pal = k; store.set('pal', k); };
+  const openSettings = () => {
+    const cur = store.get('pal', 'green');
+    modal(`<h2>Settings</h2><h3 style="margin:16px 0 0;font-size:16px">Colour theme</h3><p class="mute small" style="margin:4px 0 0">Changes the colours everywhere on the site. Saved in this browser.</p>
+      <div class="themes" role="radiogroup" aria-label="Colour theme">${THEMES.map(([k, n, p, sw]) => `<button class="th ${k === cur ? 'on' : ''}" data-th="${k}" role="radio" aria-checked="${k === cur}"><div class="th-prev" style="background:${p[1]}"><div class="th-bar" style="background:${p[0]}"></div><div class="th-btn" style="background:${p[2]}"></div><div class="th-tile" style="background:${p[3]}"></div></div><div class="th-sw">${sw.map(c => `<i style="background:${c}"></i>`).join('')}</div><b>${esc(n)}</b></button>`).join('')}</div>
+      <div class="setrow"><div><b>Dark mode</b><div class="mute small">Dark backgrounds, same theme colours.</div></div><button class="btn sm" id="setDark">${document.documentElement.dataset.mode === 'dark' ? 'Turn off' : 'Turn on'}</button></div>
+      <div class="row" style="justify-content:flex-end"><button class="btn pri" data-close>Done</button></div>`, close => {
+      $$('#modalc [data-th]').forEach(b => b.onclick = () => { setPal(b.dataset.th); $$('#modalc [data-th]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); route(); });
+      $('#setDark').onclick = () => { $('#modeBtn').click(); $('#setDark').textContent = document.documentElement.dataset.mode === 'dark' ? 'Turn off' : 'Turn on'; route(); };
+    });
+  };
+  $('#setBtn').onclick = openSettings;
 }
 /* ================= boot ================= */
 (async () => {
