@@ -1188,14 +1188,68 @@ function addToDeckModal(ccs) {
     $('#newd').onclick = () => { close(); saveDeckModal(ccs, store.get('kinds', ['cap', 'flag', 'map'])); };
   });
 }
-const PRESETS = [
-  ['World capitals', () => D.list.filter(c => c.ind || c.un).map(c => c.cc), ['cap', 'capr']],
-  ['Flags of Europe', () => D.list.filter(c => c.cont === 'Europe' && (c.ind || c.un)).map(c => c.cc), ['flag']],
-  ['Map of Africa', () => D.list.filter(c => c.cont === 'Africa' && c.un).map(c => c.cc), ['map']],
-  ['South America basics', () => D.list.filter(c => c.cont === 'South America' && c.ind).map(c => c.cc), ['cap', 'flag', 'map', 'hi']],
-  ['Asia currencies & languages', () => D.list.filter(c => c.cont === 'Asia' && c.un).map(c => c.cc), ['cur', 'lang']],
-  ['US states', () => [], ['rloc', 'rcountry'], async () => { await loadDeep('North America'); return D.deep.US.states.filter(s => s[1].length === 2 && !['AS', 'GU', 'MP', 'PR', 'UM', 'VI', 'DC'].includes(s[1])).map(s => 'US:' + s[1]); }]
-];
+/* 100 ready-made decks built from the atlas data */
+const PCATS = [['world', 'World'], ['cont', 'Continents'], ['reg', 'Regions'], ['theme', 'Themes'], ['states', 'States & provinces']];
+const PRESETS = (() => {
+  const out = [], P = (id, cat, name, desc, ccs, kinds, regs) => out.push({ id, cat, name, desc, ccs, kinds, regs });
+  const sov = c => c.ind || c.un;
+  const pick = f => () => D.list.filter(c => sov(c) && f(c)).map(c => c.cc);
+  const all = pick(() => true);
+  const KN = { cap: 'capitals', capr: 'capital → country', flag: 'flags', map: 'map', cur: 'currencies', lang: 'languages', hi: 'highest points', region: 'world regions', border: 'neighbours' };
+  // World
+  P('w-cap', 'world', 'World capitals', 'The capital city of every country.', all, ['cap']);
+  P('w-capr', 'world', 'Capitals to countries', 'Given a capital, name its country.', all, ['capr']);
+  P('w-flag', 'world', 'Flags of the world', 'Every country’s flag.', all, ['flag']);
+  P('w-map', 'world', 'World map', 'Find every country on the world map.', all, ['map']);
+  P('w-cur', 'world', 'World currencies', 'The money used in every country.', all, ['cur']);
+  P('w-lang', 'world', 'World languages', 'The main languages of every country.', all, ['lang']);
+  P('w-hi', 'world', 'Highest points of the world', 'The tallest mountain in every country.', all, ['hi']);
+  P('w-reg', 'world', 'World regions', 'Which part of the world each country is in.', all, ['region']);
+  P('w-bor', 'world', 'Neighbours of the world', 'Which countries share a land border.', all, ['border']);
+  P('w-ess', 'world', 'World essentials', 'Capitals, flags and map locations for every country.', all, ['cap', 'flag', 'map']);
+  // Continents: 6 continents × 7 decks
+  for (const ct of ['Africa', 'Asia', 'Europe', 'North America', 'South America', 'Oceania']) {
+    const f = pick(c => c.cont === ct), s = cslug(ct);
+    P(`c-${s}-ess`, 'cont', `${ct} essentials`, `Capitals, flags and map locations across ${ct}.`, f, ['cap', 'flag', 'map']);
+    P(`c-${s}-cap`, 'cont', `Capitals of ${ct}`, `Every capital city in ${ct}.`, f, ['cap', 'capr']);
+    P(`c-${s}-flag`, 'cont', `Flags of ${ct}`, `Every flag in ${ct}.`, f, ['flag']);
+    P(`c-${s}-map`, 'cont', `Map of ${ct}`, `Find each country of ${ct} on the map.`, f, ['map']);
+    P(`c-${s}-cur`, 'cont', `Currencies of ${ct}`, `The money used across ${ct}.`, f, ['cur']);
+    P(`c-${s}-lang`, 'cont', `Languages of ${ct}`, `The main languages spoken across ${ct}.`, f, ['lang']);
+    P(`c-${s}-hi`, 'cont', `Highest points of ${ct}`, `The tallest mountain in each country of ${ct}.`, f, ['hi']);
+  }
+  // Regions: capitals and flags of each world region, territories included
+  const RG = ['Northern Europe', 'Western Europe', 'Central Europe', 'Southern Europe', 'Eastern Europe', 'Southeast Europe', 'Western Asia', 'Central Asia', 'Southern Asia', 'Eastern Asia', 'South-Eastern Asia', 'Northern Africa', 'Western Africa', 'Middle Africa', 'Eastern Africa', 'Southern Africa', 'North America', 'Central America', 'Caribbean', 'South America', 'Australia and New Zealand', 'Melanesia', 'Micronesia', 'Polynesia'];
+  for (const r of RG) P('r-' + cslug(r), 'reg', r === 'Western Asia' ? 'Western Asia and the Middle East' : r, `Capitals, flags and map locations of ${r}.`, () => D.list.filter(c => c.sub === r).map(c => c.cc), ['cap', 'flag', 'map']);
+  // Themes
+  const set = s => () => s.split(' ').filter(cc => D.cc[cc]);
+  const top = (key, n, desc) => () => D.list.filter(c => sov(c) && c[key]).sort((a, b) => desc ? b[key] - a[key] : a[key] - b[key]).slice(0, n).map(c => c.cc);
+  const speaks = l => pick(c => c.lang.includes(l));
+  P('t-g7', 'theme', 'G7 countries', 'The seven large economies of the G7.', set('CA FR DE IT JP GB US'), ['cap', 'flag', 'map', 'cur']);
+  P('t-g20', 'theme', 'G20 countries', 'The 19 countries of the G20.', set('AR AU BR CA CN FR DE IN ID IT JP KR MX RU SA ZA TR GB US'), ['cap', 'flag', 'map']);
+  P('t-eu', 'theme', 'European Union', 'The 27 member countries of the EU.', set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE'), ['cap', 'flag', 'map']);
+  P('t-nordic', 'theme', 'Nordic countries', 'Denmark, Finland, Iceland, Norway and Sweden.', set('DK FI IS NO SE'), ['cap', 'flag', 'map', 'cur', 'lang', 'hi']);
+  P('t-micro', 'theme', 'Microstates', 'Europe’s tiny countries.', set('AD LI MC SM VA MT LU'), ['cap', 'flag', 'map']);
+  P('t-land', 'theme', 'Landlocked countries', 'Countries with no coastline.', pick(c => c.land), ['cap', 'flag', 'map', 'border']);
+  P('t-big', 'theme', '25 largest countries', 'The biggest countries by area.', top('area', 25, true), ['cap', 'flag', 'map']);
+  P('t-pop', 'theme', '25 most populated countries', 'Where most people live.', top('pop', 25, true), ['cap', 'flag', 'map']);
+  P('t-small', 'theme', '25 smallest countries', 'The tiniest countries by area.', top('area', 25, false), ['cap', 'flag', 'map']);
+  P('t-stan', 'theme', 'The “-stan” countries', 'From Afghanistan to Uzbekistan.', pick(c => /stan$/.test(c.name)), ['cap', 'flag', 'map']);
+  P('t-euro', 'theme', 'Countries that use the euro', 'Every country whose money is the euro.', pick(c => c.cur.some(x => /^Euro\b/.test(x))), ['cap', 'flag', 'map']);
+  P('t-en', 'theme', 'English-speaking countries', 'Countries where English is a main language.', speaks('English'), ['cap', 'flag', 'map']);
+  P('t-es', 'theme', 'Spanish-speaking countries', 'Countries where Spanish is a main language.', speaks('Spanish'), ['cap', 'flag', 'map']);
+  P('t-fr', 'theme', 'French-speaking countries', 'Countries where French is a main language.', speaks('French'), ['cap', 'flag', 'map']);
+  P('t-ar', 'theme', 'Arabic-speaking countries', 'Countries where Arabic is a main language.', speaks('Arabic'), ['cap', 'flag', 'map']);
+  P('t-pt', 'theme', 'Portuguese-speaking countries', 'Countries where Portuguese is a main language.', speaks('Portuguese'), ['cap', 'flag', 'map']);
+  // States and provinces: find each one on its country's map
+  const ST = [['US', 'US states', 'All 50 states of the United States.', s => s[1].length === 2 && !['AS', 'GU', 'MP', 'PR', 'UM', 'VI', 'DC'].includes(s[1])], ['CA', 'Canadian provinces and territories', 'Canada’s 13 provinces and territories.'], ['MX', 'Mexican states', 'Mexico’s 32 states.'], ['BR', 'Brazilian states', 'Brazil’s 27 states.'], ['AU', 'Australian states and territories', 'Australia’s states and territories.'], ['IN', 'Indian states and territories', 'India’s states and union territories.'], ['CN', 'Chinese provinces', 'China’s provinces and regions.'], ['DE', 'German states', 'Germany’s 16 states.']];
+  for (const [cc, name, desc, f] of ST) P('s-' + cc.toLowerCase(), 'states', name, desc + ' Find each one on the map.', () => [], ['rloc'], async () => { await loadDeep(D.cc[cc].cont); return (D.deep[cc]?.states || []).filter(s => !f || f(s)).map(s => cc + ':' + s[1]); });
+  for (const p of out) p.kn = p.kinds.map(k => k === 'rloc' ? 'map' : KN[k]).join(', ');
+  return out;
+})();
+function presetDeck(p, regs) { return { id: newId(), type: 'auto', preset: p.id, name: p.name, ccs: p.ccs(), kinds: p.kinds, regs: regs || [], made: Date.now() }; }
+async function addPreset(p) { const regs = p.regs ? await p.regs() : []; const d = decks(); const x = presetDeck(p, regs); d.unshift(x); saveDecks(d); return x; }
+
 async function deckCards(d) {
   if (d.type === 'custom') return d.cards.map(c => ({ id: 'u:' + d.id + ':' + c.id, q: c.f, a: c.b }));
   const rg = d.regs || [];
@@ -1205,11 +1259,27 @@ async function deckCards(d) {
 }
 async function viewCards(live) {
   const L = decks(); const p = progress();
-  app.innerHTML = `<div class="row" style="justify-content:space-between"><div><h1>Flashcards</h1><p class="mute" style="font-size:18px">${p.reviewed ? `${p.streak} day streak · ${p.mastered} mastered · ${p.due} due today` : 'Make decks from the atlas, write your own, or let Claude make them for you.'}</p></div>
+  app.innerHTML = `<div class="row" style="justify-content:space-between"><div><h1>Flashcards</h1><p class="mute" style="font-size:18px">${p.reviewed ? `${p.streak} day streak · ${p.mastered} mastered · ${p.due} due today` : 'Pick from 100 ready-made decks, build one from the atlas, or write your own.'}</p></div>
   <div class="row"><a class="btn pri" href="#study">New deck from the atlas</a><button class="btn" id="newc">Write my own deck</button></div></div>
   <section class="sec"><h2 style="margin-bottom:14px">My decks</h2><div class="grid" id="dl">${L.length ? '<div class="spin"></div>' : '<div class="card empty" style="grid-column:1/-1">No decks yet. Start from a ready-made one below, build one in Study, or write your own.</div>'}</div></section>
-  <section class="sec"><h2 style="margin-bottom:6px">Ready-made decks</h2><p class="mute">One click to add. They update with the atlas.</p><div class="row">${PRESETS.map((x, i) => `<button class="chip" data-p="${i}">+ ${esc(x[0])}</button>`).join('')}</div></section>`;
-  $$('[data-p]').forEach(b => b.onclick = async () => { const [n, f, k, rf] = PRESETS[+b.dataset.p]; const regs = rf ? await rf() : []; const d = decks(); const id = newId(); d.unshift({ id, type: 'auto', name: n, ccs: f(), kinds: k, regs, made: Date.now() }); saveDecks(d); toast('Added ' + n); viewCards(live); });
+  <section class="sec" id="ready"><div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">Ready-made decks</h2><span class="mute small">${PRESETS.length} decks built from the atlas</span></div>
+    <div class="pfilter"><div class="srch"><input type="search" id="pq" placeholder="Search decks: flags, Europe, capitals…" aria-label="Search ready-made decks"></div><div class="row" id="pcats" role="tablist">${[['all', 'All'], ...PCATS].map(([k, n]) => `<button class="chip ${k === 'all' ? 'on' : ''}" data-pc="${k}" role="tab">${esc(n)} <span class="mute">${k === 'all' ? PRESETS.length : PRESETS.filter(p => p.cat === k).length}</span></button>`).join('')}</div></div>
+    <div class="pgrid" id="pg"></div></section>`;
+  let pcat = 'all';
+  const drawP = () => {
+    const q = norm($('#pq').value.trim()), mine = new Map(decks().filter(d => d.preset).map(d => [d.preset, d.id]));
+    const list = PRESETS.filter(p => (pcat === 'all' || p.cat === pcat) && (!q || norm(p.name + ' ' + p.desc + ' ' + p.kn).includes(q)));
+    $('#pg').innerHTML = list.length ? list.map(p => { const n = p.cat === 'states' ? 0 : p.ccs().length, have = mine.get(p.id); return `<div class="pdeck"><span class="pcat">${esc(PCATS.find(c => c[0] === p.cat)[1])}</span><b>${esc(p.name)}</b><span class="mute small">${esc(p.desc)}</span><span class="pmeta">${n ? n + ' places · ' : ''}${esc(p.kn)}</span><div class="row">${have ? `<a class="btn sm" href="#deck-${have}">Added · Open</a>` : `<button class="btn sm sea" data-add="${p.id}">Add deck</button>`}<button class="btn sm" data-go="${p.id}">Study now</button></div></div>`; }).join('') : '<div class="card empty">No decks match. Try a shorter word.</div>';
+  };
+  drawP();
+  $('#pq').oninput = drawP;
+  $('#pcats').onclick = e => { const b = e.target.closest('[data-pc]'); if (!b) return; pcat = b.dataset.pc; $$('#pcats .chip').forEach(x => x.classList.toggle('on', x === b)); drawP(); };
+  $('#pg').onclick = async e => {
+    const b = e.target.closest('[data-add],[data-go]'); if (!b) return; const p = PRESETS.find(x => x.id === (b.dataset.add || b.dataset.go)); b.disabled = true;
+    let d = decks().find(x => x.preset === p.id) || await addPreset(p); if (!live()) return;
+    if (b.dataset.add) { toast('Added ' + p.name); viewCards(live); return; }
+    startSession('flash', d.ccs || [], d.kinds || [], d, 20, { regs: d.regs || [] });
+  };
   $('#newc').onclick = () => modal(`<h2>New deck</h2><label class="f" for="dn">Deck name</label><input type="text" id="dn" placeholder="e.g. Rivers of the world"><div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="dsave">Create</button></div>`, close => {
     $('#dsave').onclick = () => { const n = $('#dn').value.trim(); if (!n) return $('#dn').focus(); const d = decks(); const id = newId(); d.unshift({ id, type: 'custom', name: n, cards: [], made: Date.now() }); saveDecks(d); close(); go('deck-' + id); };
   });
@@ -1232,7 +1302,7 @@ async function viewDeck(id, live) {
   ${d.type === 'custom' ? `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))">
     <div class="card"><h3>Add a card</h3><form id="addf"><label class="f" for="cf1">Front (question)</label><input type="text" id="cf1" placeholder="What is the longest river in Africa?"><label class="f" for="cf2">Back (answer)</label><input type="text" id="cf2" placeholder="The Nile"><button class="btn pri" style="margin-top:12px">Add card</button></form>
       <details style="margin-top:14px"><summary class="small" style="cursor:pointer;font-weight:600">Paste many at once</summary><p class="mute small">One card per line: <code>front - back</code></p><textarea id="bulk" placeholder="Capital of Peru - Lima"></textarea><button class="btn sm" id="bulkb" style="margin-top:8px">Add all</button></details></div>
-    <div class="card"><h3>Generate cards</h3><p class="mute small">Type a topic and get accurate cards for it.</p><label class="f" for="gt">Topic</label><input type="text" id="gt" placeholder="e.g. Mountain ranges of Asia"><label class="f" for="gn">How many</label><select id="gn"><option>10</option><option selected>15</option><option>25</option></select><button class="btn pri" id="gb" style="margin-top:12px">Generate cards</button><div id="gs" class="small mute" style="margin-top:8px"></div></div></div>
+    <div class="card"><h3>Need ideas?</h3><p class="mute small">Ready-made decks cover capitals, flags, maps, currencies, languages and more for every country, continent and region.</p><a class="btn" href="#cards" style="margin-top:8px">Browse 100 ready-made decks</a></div></div>
   <h2 style="margin:28px 0 12px">Cards (${d.cards.length})</h2><div class="cardlist" id="cl">${d.cards.map(c => `<div class="ci"><div><b>${esc(c.f)}</b></div><div class="mute">${esc(c.b)}</div><button class="btn sm" data-x="${c.id}" aria-label="Delete card"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`).join('') || '<div class="empty">No cards yet.</div>'}</div>`
   : `<h2 style="margin:8px 0 12px">Preview</h2><div class="cardlist">${cards.slice(0, 60).map(c => `<div class="ci"><div>${c.cc ? flag(c.cc, 24, 18) : ''} <b>${esc(c.fr.t === 'flag' ? 'Flag of ?' : c.fr.t === 'map' ? 'Highlighted on map: ?' : c.fr.t === 'rmap' ? 'Marked on map: ?' : c.q)}</b></div><div class="mute">${esc(c.a)}</div><span class="small mute">${esc(kindName[c.kind] || '')}</span></div>`).join('')}</div>${cards.length > 60 ? `<p class="mute small">…and ${cards.length - 60} more.</p>` : ''}`}`;
   const upd = f => { const a = decks(); const x = a.find(y => y.id === id); f(x); saveDecks(a); };
@@ -1247,16 +1317,7 @@ async function viewDeck(id, live) {
   $('#addf').onsubmit = e => { e.preventDefault(); const f = $('#cf1').value.trim(), b = $('#cf2').value.trim(); if (!f || !b) return toast('Fill in both sides'); add([[f, b]]); };
   $('#bulkb').onclick = () => { const L = $('#bulk').value.split('\n').map(l => l.split(/\s+[-–—:]\s+|\t/)).filter(p => p.length >= 2 && p[0].trim() && p[1].trim()).map(p => [p[0].trim(), p.slice(1).join(' - ').trim()]); if (!L.length) return toast('Use one "front - back" per line'); add(L); toast(`Added ${L.length} cards`); };
   $('#cl').onclick = e => { const b = e.target.closest('[data-x]'); if (b) { upd(x => x.cards = x.cards.filter(c => c.id !== b.dataset.x)); route(); } };
-  $('#gb').onclick = async () => {
-    const t = $('#gt').value.trim(); if (!t) return $('#gt').focus();
-    $('#gb').disabled = true; $('#gs').innerHTML = '<span class="spin"></span> Generating cards…';
-    try {
-      const r = await aiJSON(`Write ${$('#gn').value} geography flashcards about: "${t}". Audience: students around 11–15. Each card: a clear question on the front and a short, accurate answer on the back (under 12 words). Avoid duplicates and anything you are not sure is true. Return ONLY JSON: {"cards":[{"front":"…","back":"…"}]}`);
-      if (!live()) return;
-      const L = (r.cards || r || []).filter(c => c && c.front && c.back).map(c => [String(c.front), String(c.back)]);
-      if (!L.length) throw {}; add(L); toast(`Added ${L.length} cards`);
-    } catch (e) { if (live()) { $('#gs').textContent = aiErr(e); $('#gb').disabled = false; } }
-  };
+
 }
 
 
