@@ -2,6 +2,7 @@
 'use strict';
 /* ================= helpers ================= */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const geoc = ([la, lo]) => `${Math.abs(la).toFixed(2)}° ${la >= 0 ? 'N' : 'S'}  ${Math.abs(lo).toFixed(2)}° ${lo >= 0 ? 'E' : 'W'}`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
 const fmt = n => n == null ? '—' : Number(n).toLocaleString('en-US');
@@ -296,18 +297,18 @@ function viewHome(live) {
   <section class="dash"><h1>Home</h1>
     <div class="quick">
       <a class="card qa tilt" href="#explore"><span class="qi">${ICON.map}</span><b>Explore the map</b><small>Every country, state and city</small></a>
-      <a class="card qa tilt" href="#study"><span class="qi">${ICON.book}</span><b>Study</b><small>Lessons, quizzes and map quizzes</small></a>
-      <a class="card qa tilt" href="#cards"><span class="qi">${ICON.cards}</span><b>Flashcards</b><small>${prog.reviewed ? `${prog.due} due · ${prog.streak} day streak` : 'Decks that build themselves'}</small></a>
+      <a class="card qa tilt" href="#study"><span class="qi">${ICON.book}</span><b>Study</b><small>Quizzes, map games and lessons</small></a>
+      <a class="card qa tilt" href="#cards"><span class="qi">${ICON.cards}</span><b>Flashcards</b><small>${prog.reviewed ? `${prog.due} due · ${prog.streak} day streak` : '100 ready-made decks'}</small></a>
       ${levelCard()}
     </div>
   </section>
   <section class="sec"><div class="row"><h2>Place of the day</h2></div>
     <a class="card potd tilt" href="#country-${potd.cc.toLowerCase()}" style="text-decoration:none;color:inherit">${flag(potd.cc, 120, 90)}<div><h3 style="font-size:24px">${esc(potd.name)}</h3><div class="mute">${esc(potd.sub)} · capital ${esc(potd.cap[0] || '—')} · ${fmt(potd.pop)} people</div><div class="small" id="potdfact" style="margin-top:6px"></div></div><span class="btn sea">Open guide</span></a>
   </section>
-  <section class="sec"><div class="row"><h2>Continents</h2><a href="#explore">Open the world map →</a></div>
+  <section class="sec"><div class="row"><h2>Continents</h2><a class="more" href="#explore">World map</a></div>
     <div class="grid">${CONT.map(c => `<a class="card cont-card tilt" href="#continent-${c.id}"><div class="sw" data-cont="${c.id}" style="background:var(--sea-soft)"></div><div class="t"><h3>${esc(c.name)}</h3><div class="mute small">${esc(c.stats.Countries)} · ${esc(c.stats.Area)}</div></div></a>`).join('')}</div>
   </section>
-  <section class="sec"><div class="row"><h2>Oceans</h2><a href="#oceans">All oceans →</a></div>
+  <section class="sec"><div class="row"><h2>Oceans</h2><a class="more" href="#oceans">All oceans</a></div>
     <div class="row">${['Pacific', 'Atlantic', 'Indian', 'Southern', 'Arctic'].map(o => `<a class="chip" href="#ocean-${o.toLowerCase()}">${o} Ocean</a>`).join('')}</div>
   </section>`;
   loadDeep(potd.cont).then(() => { if (!live()) return; const d = D.deep[potd.cc]; const t = d?.info?.[1]?.[1]?.find(x => x[0] === 'Terrain')?.[1] || d?.info?.[0]?.[1]?.[0]?.[1] || ''; $('#potdfact').innerHTML = md(t.split('\n')[0].slice(0, 220)); });
@@ -335,10 +336,9 @@ function viewLanding(live) {
     <a class="btn pri ld-open" href="#home">Open app <span aria-hidden="true">→</span></a></header>
   <section class="ld-hero">
     <div class="ld-copy">
-      <span class="ld-tag">${ICON.pin} Geography · free · no account</span>
-      <h1 class="ld-h">geography<span>factbook</span></h1>
-      <p class="ld-sub">An interactive atlas and study app: every country, state, city and ocean, with deep guides, flashcards, quizzes and map games.</p>
-      <div class="row"><a class="btn pri ld-big" href="#home">Open the app →</a><a class="btn ld-big" href="#" data-to="ld-features">See what's inside</a></div>
+      <h1 class="ld-h">Learn every country, state, city and ocean</h1>
+      <p class="ld-sub">A free interactive atlas with guides from the CIA World Factbook, map quizzes and flashcards. No account needed.</p>
+      <div class="row"><a class="btn pri ld-big" href="#home">Open the atlas</a><a class="btn ld-big" href="#" data-to="ld-features">See features</a></div>
     </div>
     <div class="ld-globe fig" id="globe"><div class="globe-tip" id="gtip"></div></div>
   </section>
@@ -351,7 +351,7 @@ function viewLanding(live) {
         <div class="ld-demo"><div class="ld-mini fig" id="ldmap"></div></div></div>
       <div class="ld-card tilt"><span class="qi">${ICON.guide}</span><h3>Deep guides</h3><p>Terrain, rivers, climate, history, languages, religions, economy – sourced from the CIA World Factbook.</p>
         <div class="ld-chip-row"><span>Terrain</span><span>Climate</span><span>History</span><span>Economy</span></div></div>
-      <div class="ld-card tilt"><span class="qi">${ICON.cards}</span><h3>Flashcards that build themselves</h3><p>Pick a region and what to learn. Cards update with the atlas and come back right before you'd forget.</p>
+      <div class="ld-card tilt"><span class="qi">${ICON.cards}</span><h3>Flashcards from the atlas</h3><p>Pick a region and what to learn. Cards update with the atlas and come back right before you'd forget.</p>
         <div class="ld-flash">${jp ? `<div><small>Capital of ${esc(jp.name)}?</small><b>${esc(jp.cap[0])}</b></div>` : ''}${ke ? `<div><small>Capital of ${esc(ke.name)}?</small><b>${esc(ke.cap[0])}</b></div>` : ''}</div></div>
       <div class="ld-card tilt"><span class="qi">${ICON.pin}</span><h3>Map quizzes</h3><p>"Click on Peru." Real maps, real borders, instant feedback.</p>
         <div class="ld-quiz">${pe ? `Click on <b>${esc(pe.name)}</b><span class="ok">Correct</span>` : ''}</div></div>
@@ -367,7 +367,7 @@ function viewLanding(live) {
       <div><b>03</b><h3>Practise</h3><p>Lessons, flip cards, quizzes and map challenges. Your progress saves on this device.</p></div>
     </div>
   </section>
-  <section class="ld-cta"><a class="btn pri ld-big" href="#home">Open geographyfactbook →</a></section>
+  <section class="ld-cta"><h2 class="ld-h2">Start with any country</h2><a class="btn pri ld-big" href="#home">Open the atlas</a></section>
   <footer class="ld-foot"><span>geographyfactbook.com</span><span>Data: CIA World Factbook, GeoNames, Natural Earth. An independent learning site, not affiliated with the CIA.</span></footer>`;
   $$('[data-to]').forEach(a => a.onclick = e => { e.preventDefault(); document.getElementById(a.dataset.to)?.scrollIntoView({ behavior: 'smooth' }); });
   $('#ldMode').onclick = () => $('#modeBtn').click();
@@ -458,8 +458,8 @@ async function viewCountry(code, live) {
   const c = D.cc[code.toUpperCase()]; if (!c) return go('explore');
   const cont = contByName[c.cont]; PLACE = c.name;
   app.innerHTML = `<div class="crumbs"><a href="#explore">Explore</a> › <a href="#continent-${cont.id}">${esc(c.cont)}</a> › ${esc(c.sub)} › ${esc(c.name)}</div>
-  <div class="phead"><div class="ptitle">${flag(c.cc, 150, 112)}<h1>${esc(c.name)}</h1><div class="sub">${esc(c.official !== c.name ? c.official : c.sub)}${c.ind ? '' : ' · territory'}</div>
-    <div class="row"><a class="btn pri" href="#info-${c.cc.toLowerCase()}">More info</a><a class="btn sea" href="#learn-${c.cc.toLowerCase()}">Learn in sections</a><button class="btn" id="learnc">Flashcard tour</button><button class="btn" id="deckc">Add to a deck</button></div></div>
+  <div class="phead"><div class="ptitle">${flag(c.cc, 150, 112)}<h1>${esc(c.name)}</h1><div class="sub">${esc(c.official !== c.name ? c.official : c.sub)}${c.ind ? '' : ' · territory'}</div>${c.capll ? `<div class="coord" title="${esc(c.cap[0] || '')}">${geoc(c.capll)}${c.cap[0] ? ` · ${esc(c.cap[0])}` : ''}</div>` : ''}
+    <div class="row"><a class="btn pri" href="#info-${c.cc.toLowerCase()}">More info</a><a class="btn sea" href="#learn-${c.cc.toLowerCase()}">Learn in sections</a><button class="btn" id="learnc">Flashcard tour</button><button class="btn ghost" id="deckc">Add to a deck</button></div></div>
     <div class="fig" id="pmap"></div></div>
   <div class="facts">
     ${factBox('Capital', esc(c.cap.join(', ') || '—'))}${factBox('Population', fmt(c.pop))}${factBox('Area', c.area ? fmt(Math.round(c.area)) + ' km²' : '—')}
@@ -629,7 +629,7 @@ function viewStudy(live) {
   let terr = store.get('terr', false);
   const visible = c => terr || c.ind || c.un;
   const editing = store.get('editDeck', null) && decks().some(d => d.id === store.get('editDeck'));
-  app.innerHTML = `<h1 class="page-h">Study</h1><p class="mute" style="font-size:18px">Cherry-pick places, choose what to learn, then pick how you want to be tested.</p>
+  app.innerHTML = `<h1 class="page-h">Study</h1><p class="mute" style="font-size:18px">Choose places, pick what to learn, then how you want to be tested</p>
   <div class="steps">
     <div class="card step"><h3><i>1</i>Choose places</h3>
       <div class="pick-search"><input type="search" id="ps" placeholder="Search a country or region to add, e.g. Texas, Bavaria, Kenya" aria-label="Search places to add"><div id="psr" class="psr"></div></div>

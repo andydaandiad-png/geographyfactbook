@@ -652,3 +652,91 @@ h3{font-size:17px;font-weight:700}
 .cp input[type=color]::-webkit-color-swatch-wrapper{padding:0}.cp input[type=color]::-webkit-color-swatch{border:1px solid rgb(0 0 0/.15);border-radius:8px}
 .cp span{display:flex;flex-direction:column;line-height:1.25}.cp b{font-size:14px}.cp small{font-size:12px}
 #modalc:has(.cpick){max-height:88vh;overflow:auto}
+
+/* ================= unslop pass (direction: precise, modern atlas)
+   unslop by Damir Sokolovsky (@heydamir), CC BY 4.0 =================
+   Product: a free atlas and study tool for every country, state, city and ocean.
+   Character: exact, curious, calm.  World: survey maps, contour lines, field notebooks.
+   Moments: the maps and the flags.  Signature: coordinates in mono. */
+:root{
+  --font:Geist,ui-sans-serif,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,monospace;
+  --ease:cubic-bezier(.22,1,.36,1);--r:12px;--sh:none
+}
+:root:not([data-pal]){
+  --bg:light-dark(#fafaf9,#111211);--paper:light-dark(#ffffff,#171817);--paper2:light-dark(#f3f4f2,#1f201f);
+  --ink:light-dark(#161816,#ececea);--mute:light-dark(#62665f,#9c9f99);
+  --line:light-dark(rgb(22 24 22/.09),rgb(236 236 234/.09));
+  --sea:light-dark(#15803d,#4ade80);--grad2:var(--sea);--coral:var(--sea);--coral-ink:light-dark(#166534,#86efac);
+  --sea-soft:light-dark(#f1f5f1,#1a201b)
+}
+body,.nav a,.btn,.chip,.tabs button,input,select,textarea,button{font-family:var(--font)!important}
+body{font-size:15px;line-height:1.55;font-weight:400;letter-spacing:0}
+h1,h2,h3,.disp,.page-h,.dash h1,.ld-h,.ld-h2,.logo,.top .logo,.ld-top .logo,.qa b,.scard h3,.gcard b,.pst b,.face .q,.qcard .q,.tfq,.clickq,.stats b,.ld-strip b,.result .big,.sumbar b{font-family:var(--font)!important;font-weight:500!important}
+h1,.page-h,.dash h1{font-size:clamp(28px,3vw,36px)!important;letter-spacing:-.02em!important;line-height:1.15}
+h2,.ld-h2{font-size:clamp(20px,2vw,24px)!important;letter-spacing:-.01em!important}
+h3{font-size:16px;letter-spacing:0}
+.logo,.top .logo,.ld-top .logo{font-size:17px!important;font-weight:600!important;letter-spacing:-.01em!important}
+.nav a{font-weight:500!important;font-size:14px}
+.btn,.chip,.tabs button{font-weight:500!important;font-size:14px}
+b,strong{font-weight:600}
+/* numbers and meta in mono */
+.ld-strip b,.fact b,.stats b,.pmeta,.cnt,.me-t b,.coord,.pdeck .pmeta,.sumbar b{font-variant-numeric:tabular-nums}
+.ld-strip b{font-family:var(--mono)!important;font-weight:500!important;letter-spacing:-.02em!important}
+.coord{font:400 12px/1.4 var(--mono);color:var(--mute);margin-top:4px;letter-spacing:.01em}
+/* no uppercase tracked labels */
+.lsec-h small,.prof-t small,.tcx-sub,.pk-r,.pk-name,.face .lab,.pcat,.tag,.rar,.it-r{text-transform:none!important;letter-spacing:0!important}
+/* colour: one accent, solid, no gradients or glows */
+.btn.pri{background:var(--sea)!important;color:#fff;border:1px solid transparent!important;box-shadow:inset 0 1px 0 rgb(255 255 255/.12)!important;filter:none!important}
+:root[data-mode=dark]:not([data-pal]) .btn.pri{background:#ececea!important;color:#111211!important}
+.btn.pri:hover{background:color-mix(in srgb,var(--sea) 88%,#000)!important}
+.btn{border-radius:8px!important;min-height:40px;padding:0 16px;box-shadow:none}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--mute)}
+.btn.ghost:hover{color:var(--ink);background:var(--paper2)}
+.ld-big{min-height:44px!important;padding:0 20px!important;font-size:15px!important}
+.chip{border-radius:8px!important;border-width:1px!important;min-height:34px}
+.tilt::after{display:none!important}
+.ld-h span{background:none!important;-webkit-text-fill-color:currentColor!important;color:var(--sea)!important;animation:none!important}
+/* quiet tiles in the default theme */
+:root:not([data-pal]) .quick .qa,:root:not([data-pal]) .ld-feat .ld-card,:root:not([data-pal]) .scard.subj-p,:root:not([data-pal]) .scard.subj-c{background:var(--paper)!important;border-color:var(--line)!important}
+.qi{width:36px;height:36px;border-radius:8px;background:var(--paper2);color:var(--mute);border:0}
+.qi svg{width:18px;height:18px;stroke-width:1.5}
+.qa{padding:20px!important;gap:4px!important}
+.qa b{font-size:16px!important;margin-top:12px}
+.qa small{font-size:13px}
+.quick .qa:hover,.ld-card:hover{border-color:color-mix(in srgb,var(--ink) 22%,transparent)!important;transform:none!important}
+.card,.ld-card,.fact,.unit,.check,.scard,.gcard,.tcard,.qcard,.ccard,.pdeck{border-radius:12px!important;box-shadow:none!important}
+.fact{padding:12px 16px}
+.fact span{font-size:12px}
+.fact b{font-size:15px;font-weight:500}
+.tabs button{font-size:14px;padding:10px 12px;min-height:40px;border-bottom-width:2px}
+.tabs button.on{border-color:var(--ink)}
+.sec .row>a.more,.more{font-size:14px;color:var(--mute);text-decoration:none}
+.more:hover{color:var(--ink)}
+.top{background:light-dark(rgb(250 250 249/.88),rgb(17 18 17/.88))}
+:root[data-pal] .top{background:var(--hdr-bg)}
+.srch,.top input[type=search]{border-radius:8px!important}
+.me,.setbtn,#modeBtn{border-radius:8px!important}
+.pill{border-radius:6px!important;font-weight:500!important}
+/* landing */
+.ld-tag{display:none!important}
+.ld-h{font-size:clamp(36px,5vw,60px)!important;line-height:1.04!important;letter-spacing:-.035em!important;max-width:14ch;margin:0 0 16px!important}
+.ld-sub{font-size:18px!important;line-height:1.6;color:var(--mute);max-width:34rem}
+.ld-strip span{font-size:13px;font-weight:400}
+.ld-card h3{font-size:16px;font-weight:500}
+.ld-card p{color:var(--mute);font-size:14px}
+.ld-cta{display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center}
+/* motion: nothing hidden until scrolled, one curve, no loops */
+.rv,.rv-in{opacity:1!important;transform:none!important;transition:none!important}
+*{transition-timing-function:var(--ease)}
+.btn{transition:background-color .15s,border-color .15s,color .15s,transform .12s!important}
+.btn:active{transform:scale(.98)}
+.pk-foil,.pk-rays{animation:none!important}
+.lvup-n{background:var(--sea)!important;animation:none!important}
+.lvcard .meter i,.me-bar i{background:var(--sea)!important}
+/* locker / rarity labels: quiet text */
+.prof-t small{font-size:13px!important;font-weight:500!important;color:var(--mute)!important}
+.sec .chip,a.chip{text-decoration:none;color:var(--ink)}
+a.chip:hover{border-color:color-mix(in srgb,var(--ink) 22%,transparent)}
+.cont-card .sw{background:var(--paper2)!important}
+.ld-chip-row span{border-radius:6px!important;font-weight:500!important}
+@media(max-width:480px){.ld-top .ld-open{display:none}.ld-top{gap:8px}}
