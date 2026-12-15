@@ -1,13 +1,19 @@
 # geographyfactbook
 
-Source for [geographyfactbook.com](https://geographyfactbook.com): a free geography learning site with an interactive globe and map, deep guides for every continent, country, ocean, state and major city, flashcards, quizzes and map games.
+Free geography atlas and study site at https://geographyfactbook.com
 
-The site is plain static files (HTML, CSS, JavaScript and JSON data). There is no server code and no database; progress is saved in each visitor's browser.
+## Run it
 
-## Hosting
+```
+npm install
+npm run dev      # local dev server
+npm run build    # builds to dist/
+```
 
-Served with GitHub Pages from the `main` branch, root folder. The `CNAME` file sets the custom domain and `.nojekyll` serves the files as they are.
+Pushing to `main` builds and deploys to GitHub Pages (`.github/workflows/deploy.yml`).
 
-## Data
+## Layout
 
-CIA World Factbook, GeoNames, Natural Earth, world-countries and flag-icons. geographyfactbook is an independent learning site, not affiliated with the CIA.
+- `src/` React app (Vite + Astryx design system). `AGENTS.md` has the Astryx conventions.
+- `public/data/` atlas data (CIA World Factbook, GeoNames, Natural Earth).
+- `public/legacy/` the original vanilla pages, mounted by `src/App.jsx` until each is ported to `src/pages/`.

@@ -153,11 +153,12 @@ function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   cleanups.forEach(f => { try { f(); } catch {} }); cleanups = [];
   const tok = ++navTok; const live = () => tok === navTok;
+  if (/^(account|admin)$/.test(h)) { setNav(h); return; } // React pages (src/pages)
   for (const [re, fn] of routes) { const m = h.match(re); if (m) { setNav(h); window.scrollTo(0, 0); fn(...m.slice(1), live); return; } }
   location.hash = 'home';
 }
 function setNav(h) {
-  const top = h.startsWith('study') || h === 'session' ? 'study' : h.startsWith('cards') || h.startsWith('deck') ? 'cards' : h === 'home' ? 'home' : 'explore';
+  const top = /^(account|admin)$/.test(h) ? '' : h.startsWith('study') || h === 'session' ? 'study' : h.startsWith('cards') || h.startsWith('deck') ? 'cards' : h === 'home' ? 'home' : 'explore';
   $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === top));
 }
 const go = h => { if (location.hash.slice(1) === h) route(); else location.hash = h; };
