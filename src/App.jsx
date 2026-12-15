@@ -5,10 +5,10 @@ import { loadLegacy } from './legacy.js';
 import Admin from './pages/Admin.jsx';
 import { SignInDialog, AccountMenu } from './components/AccountPopups.jsx';
 import { supabase } from './lib/supabase.js';
-import { useAccount } from './lib/useAccount.js';
+import { useAccount, applyLevelGrant } from './lib/useAccount.js';
 
 // Pages ported to React. Everything else still runs from public/legacy until it is ported.
-const PAGES = { admin: Admin };
+const pageFor = h => (/^admin(-accounts|-account-[0-9a-f-]{36})?$/.test(h) ? Admin : null);
 const current = () => decodeURIComponent(location.hash.slice(1));
 
 export default function App() {
@@ -39,6 +39,10 @@ export default function App() {
     setAnchor(btn);
     const click = e => { e.preventDefault(); if (!supabase) return; session ? setMenu(m => !m) : setSignIn(true); };
     btn.addEventListener('click', click);
+    const nav = document.getElementById('navAdmin'); if (nav) nav.hidden = !profile?.is_admin;
+    applyLevelGrant(profile?.level_grant);
+    btn.style.backgroundImage = profile?.avatar_url ? `url("${profile.avatar_url}")` : '';
+    btn.classList.toggle('has-photo', !!profile?.avatar_url);
     const name = profile?.username;
     btn.classList.toggle('signed-in', !!name);
     btn.dataset.initial = name ? name[0].toUpperCase() : '';
@@ -47,12 +51,12 @@ export default function App() {
     return () => btn.removeEventListener('click', click);
   }, [session, profile]);
 
-  const Page = PAGES[hash];
+  const Page = pageFor(hash);
   useEffect(() => { document.body.classList.toggle('react-page', !!Page); if (Page) scrollTo(0, 0); }, [Page]);
   return (
     <>
       <div className="legacy-root" dangerouslySetInnerHTML={{ __html: legacyMarkup }} />
-      {Page && <main className="react-main"><Stack paddingBlock={8} paddingInline={6} maxWidth={1200} className="react-wrap"><Page /></Stack></main>}
+      {Page && <main className="react-main"><Stack paddingBlock={8} paddingInline={6} maxWidth={1200} className="react-wrap"><Page hash={hash} /></Stack></main>}
       <SignInDialog isOpen={signIn} onOpenChange={setSignIn} />
       {anchor && session && <AccountMenu anchor={anchor} isOpen={menu} onOpenChange={setMenu} profile={profile} />}
     </>

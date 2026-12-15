@@ -13,6 +13,7 @@ import { Divider } from '@astryxdesign/core/Divider';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { useToast } from '@astryxdesign/core/Toast';
 import { supabase, signIn, signUp } from '../lib/supabase.js';
+import VerifiedName from './VerifiedName.jsx';
 
 const PIN = (
   <svg className="acct-mark" viewBox="0 0 64 64" aria-hidden="true">
@@ -88,15 +89,16 @@ export function AccountMenu({ anchor, isOpen, onOpenChange, profile }) {
       content={
         <Stack gap={3} padding={1}>
           <Stack direction="horizontal" gap={3} vAlign="center">
-            <Avatar name={profile?.username || '?'} size="lg" />
+            <Avatar src={profile?.avatar_url || undefined} name={profile?.username || '?'} size="lg" />
             <Stack gap={0.5}>
-              <Text weight="semibold">{profile?.username}</Text>
-              {profile?.is_admin ? <Token label="Verified" color="green" size="sm" /> : <Text color="secondary" size="sm">Member</Text>}
+              <VerifiedName profile={profile} />
+              <Text color="secondary" size="sm">{profile?.title || (profile?.is_owner ? 'Owner' : profile?.is_admin ? 'Admin' : 'Member')}</Text>
             </Stack>
           </Stack>
+          {profile?.badges?.length > 0 && <Stack direction="horizontal" gap={1} wrap="wrap">{profile.badges.map(b => <Token key={b} label={b} size="sm" />)}</Stack>}
           <Divider />
           <Stack gap={1}>
-            {profile?.is_admin && <Button variant="ghost" label="Admin page" href="#admin" onClick={() => onOpenChange(false)} />}
+            {profile?.is_admin && <Button variant="ghost" label="Admin" href="#admin" onClick={() => onOpenChange(false)} />}
             <Button variant="ghost" label="Locker and level" href="#locker" onClick={() => onOpenChange(false)} />
             <Button variant="ghost" label="Sign out" onClick={out} />
           </Stack>

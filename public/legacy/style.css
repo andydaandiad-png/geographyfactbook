@@ -21,8 +21,8 @@ html{scroll-padding-top:80px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;font-weight:500;overflow-x:clip;-webkit-font-smoothing:antialiased;transition:background .2s,color .2s}
 h1,h2,h3,.disp{font-family:Sora,Manrope,sans-serif;line-height:1.1;letter-spacing:-.025em;text-wrap:balance;margin:0}
 h1{font-size:clamp(32px,5vw,50px);font-weight:700}h2{font-size:clamp(23px,3vw,30px);font-weight:600}h3{font-size:18px;font-weight:600;letter-spacing:-.015em}
-a{color:var(--sea)}p{margin:.4em 0 .9em}
-button,input,select,textarea{font:inherit;color:inherit}
+:where(#app,.top,.modal,.legacy-root) a{color:var(--sea)}:where(#app,.modal) p{margin:.4em 0 .9em}
+:where(#app,.top,.modal,.legacy-root) :is(button,input,select,textarea){font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* top bar */
@@ -761,3 +761,13 @@ dialog input:focus-visible,[data-astryx-layer] input:focus-visible,.astryx-dialo
 @keyframes pinShadow{from{transform:scale(.3);opacity:0}}
 @media (prefers-reduced-motion:reduce){.acct-hero .acct-mark,.acct-hero .acct-shadow{animation:none}}
 ::backdrop{backdrop-filter:blur(3px)}
+/* verified check and admin bits */
+.vname{display:inline-flex;align-items:center;gap:4px}
+.vcheck{width:1.05em;height:1.05em;flex:none;vertical-align:-.15em}
+#acctBtn.has-photo{background-size:cover;background-position:center}
+#acctBtn.has-photo::after{display:none}
+#navAdmin[hidden]{display:none}
+.live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#16a34a;margin-right:6px;box-shadow:0 0 0 0 rgb(22 163 74/.5);animation:livePulse 2s infinite}
+@keyframes livePulse{70%{box-shadow:0 0 0 6px rgb(22 163 74/0)}100%{box-shadow:0 0 0 0 rgb(22 163 74/0)}}
+svg .ga-bar{fill:var(--sea)}
+.stat-num{font-variant-numeric:tabular-nums}

@@ -1,0 +1,3 @@
+-- Applied via Supabase MCP on 2026-12-15: owner role (anderdingus), level_grant, avatar_url,
+-- title, badges; owner-only set_admin; admin_update_profile RPC; public avatars bucket
+-- with admin-only uploads. See the migration history in the Supabase dashboard for the exact SQL.
