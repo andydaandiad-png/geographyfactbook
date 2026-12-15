@@ -103,7 +103,7 @@ export default function Admin() {
   const { loading, session, profile } = useAccount();
   if (!supabase) return <Banner status="info" title="Accounts aren't switched on yet" />;
   if (loading) return <Text color="secondary">Loading…</Text>;
-  if (!session) return <Banner status="warning" title="Sign in to continue" endContent={<Button size="sm" label="Sign in" href="#account" />} />;
+  if (!session) return <Banner status="warning" title="Sign in to continue" endContent={<Button size="sm" label="Sign in" onClick={() => document.getElementById('acctBtn')?.click()} />} />;
   if (!profile?.is_admin) return <Banner status="warning" title="Only verified accounts can open this page" description="Ask a verified account to verify you." />;
   return (
     <Stack gap={6}>

@@ -2,27 +2,59 @@ import { useEffect, useState } from 'react';
 import { Stack } from '@astryxdesign/core/Stack';
 import legacyMarkup from './legacyMarkup.js';
 import { loadLegacy } from './legacy.js';
-import Account from './pages/Account.jsx';
 import Admin from './pages/Admin.jsx';
+import { SignInDialog, AccountMenu } from './components/AccountPopups.jsx';
+import { supabase } from './lib/supabase.js';
+import { useAccount } from './lib/useAccount.js';
 
 // Pages ported to React. Everything else still runs from public/legacy until it is ported.
-const PAGES = { account: Account, admin: Admin };
+const PAGES = { admin: Admin };
 const current = () => decodeURIComponent(location.hash.slice(1));
 
 export default function App() {
   const [hash, setHash] = useState(current);
+  const [signIn, setSignIn] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [anchor, setAnchor] = useState(null);
+  const { session, profile } = useAccount();
+
   useEffect(() => {
     loadLegacy();
     const on = () => setHash(current());
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);
+
+  // Old #account links open the sign-in popup over the page you were on.
+  useEffect(() => {
+    if (hash !== 'account') return;
+    history.replaceState(null, '', '#home'); setHash('home');
+    dispatchEvent(new HashChangeEvent('hashchange'));
+    if (supabase) session ? setMenu(true) : setSignIn(true);
+  }, [hash, session]);
+
+  // The account button in the top bar: popup to sign in, or the account menu.
+  useEffect(() => {
+    const btn = document.getElementById('acctBtn'); if (!btn) return;
+    setAnchor(btn);
+    const click = e => { e.preventDefault(); if (!supabase) return; session ? setMenu(m => !m) : setSignIn(true); };
+    btn.addEventListener('click', click);
+    const name = profile?.username;
+    btn.classList.toggle('signed-in', !!name);
+    btn.dataset.initial = name ? name[0].toUpperCase() : '';
+    btn.setAttribute('aria-label', name ? `Account: ${name}` : 'Sign in');
+    btn.title = name ? name : 'Sign in';
+    return () => btn.removeEventListener('click', click);
+  }, [session, profile]);
+
   const Page = PAGES[hash];
   useEffect(() => { document.body.classList.toggle('react-page', !!Page); if (Page) scrollTo(0, 0); }, [Page]);
   return (
     <>
       <div className="legacy-root" dangerouslySetInnerHTML={{ __html: legacyMarkup }} />
       {Page && <main className="react-main"><Stack paddingBlock={8} paddingInline={6} maxWidth={1200} className="react-wrap"><Page /></Stack></main>}
+      <SignInDialog isOpen={signIn} onOpenChange={setSignIn} />
+      {anchor && session && <AccountMenu anchor={anchor} isOpen={menu} onOpenChange={setMenu} profile={profile} />}
     </>
   );
 }
