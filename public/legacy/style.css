@@ -740,3 +740,8 @@ a.chip:hover{border-color:color-mix(in srgb,var(--ink) 22%,transparent)}
 .cont-card .sw{background:var(--paper2)!important}
 .ld-chip-row span{border-radius:6px!important;font-weight:500!important}
 @media(max-width:480px){.ld-top .ld-open{display:none}.ld-top{gap:8px}}
+/* React-rendered pages (src/pages) */
+body.react-page #app{display:none}
+.react-main{min-height:60vh}
+.react-wrap{margin:0 auto;width:100%}
+a.setbtn{display:inline-grid;place-items:center;color:inherit;text-decoration:none}
