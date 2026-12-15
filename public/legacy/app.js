@@ -144,17 +144,17 @@ const contFill = f => { const c = D.cc[f.cc]; return c ? contByName[c.cont]?.col
 /* ================= router ================= */
 const S = { session: null, free: null, ask: [] };
 const routes = [
-  [/^welcome$/, viewLanding], [/^home$/, viewHome], [/^explore$/, viewExplore], [/^continent-([a-z-]+)$/, viewContinent], [/^country-([a-z]{2})$/, viewCountry],
+  [/^home$/, viewHome], [/^explore$/, viewExplore], [/^continent-([a-z-]+)$/, viewContinent], [/^country-([a-z]{2})$/, viewCountry],
   [/^state-([a-z]{2})-(\d+)$/, viewState], [/^city-([a-z]{2})-(\d+)$/, viewCity], [/^oceans$/, viewOceans], [/^ocean-([a-z]+)$/, viewOcean],
   [/^place$/, viewFree], [/^info-([a-z]{2})$/, viewInfo], [/^study$/, viewStudy], [/^session$/, viewSession], [/^cards$/, viewCards], [/^deck-([a-z0-9]+)$/, viewDeck], [/^learn-([a-z]{2})$/, viewLearnCountry], [/^learnc-([a-z-]+)$/, viewLearnCont], [/^locker$/, viewLocker]
 ];
 let navTok = 0;
 function route() {
-  const h = decodeURIComponent(location.hash.slice(1)) || 'welcome';
+  const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   cleanups.forEach(f => { try { f(); } catch {} }); cleanups = [];
   const tok = ++navTok; const live = () => tok === navTok;
   for (const [re, fn] of routes) { const m = h.match(re); if (m) { setNav(h); window.scrollTo(0, 0); fn(...m.slice(1), live); return; } }
-  location.hash = 'welcome';
+  location.hash = 'home';
 }
 function setNav(h) {
   const top = h.startsWith('study') || h === 'session' ? 'study' : h.startsWith('cards') || h.startsWith('deck') ? 'cards' : h === 'home' ? 'home' : 'explore';
@@ -325,56 +325,6 @@ const ICON = {
   pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
   spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>'
 };
-function viewLanding(live) {
-  document.body.classList.add('landing');
-  onClean(() => document.body.classList.remove('landing'));
-  const jp = D.cc.JP, ke = D.cc.KE, pe = D.cc.PE;
-  app.innerHTML = `
-  <header class="ld-top"><a class="logo" href="#welcome">${$('.top .logo').innerHTML}</a>
-    <nav class="ld-links"><a href="#" data-to="ld-features">Features</a><a href="#" data-to="ld-how">How it works</a></nav>
-    <button class="mode" id="ldMode" type="button" aria-label="Switch dark mode">${$('#modeBtn').innerHTML}</button><button class="setbtn" id="ldSet" type="button" aria-label="Settings">${$('#setBtn').innerHTML}</button>
-    <a class="btn pri ld-open" href="#home">Open app <span aria-hidden="true">→</span></a></header>
-  <section class="ld-hero">
-    <div class="ld-copy">
-      <h1 class="ld-h">Learn every country, state, city and ocean</h1>
-      <p class="ld-sub">A free interactive atlas with guides from the CIA World Factbook, map quizzes and flashcards. No account needed.</p>
-      <div class="row"><a class="btn pri ld-big" href="#home">Open the atlas</a><a class="btn ld-big" href="#" data-to="ld-features">See features</a></div>
-    </div>
-    <div class="ld-globe fig" id="globe"><div class="globe-tip" id="gtip"></div></div>
-  </section>
-  <section class="ld-strip">${[[D.list.length, '', 'countries & territories'], [4900, '+', 'states & provinces'], [24000, '+', 'cities'], [12, '', 'continents & oceans']].map(([n, suf, l]) => `<div><b data-count="${n}" data-suffix="${suf}">0</b><span>${l}</span></div>`).join('')}</section>
-  <section class="ld-sec" id="ld-features">
-    <h2 class="ld-h2">Features</h2>
-    <p class="ld-lead">Physical geography, history, people, government and economy for every country, plus tools for studying it.</p>
-    <div class="ld-feat">
-      <div class="ld-card ld-wide tilt"><span class="qi">${ICON.map}</span><h3>A living world map</h3><p>Zoom into any region and click straight into its guide. Continents, oceans, states and cities are all one tap away.</p>
-        <div class="ld-demo"><div class="ld-mini fig" id="ldmap"></div></div></div>
-      <div class="ld-card tilt"><span class="qi">${ICON.guide}</span><h3>Deep guides</h3><p>Terrain, rivers, climate, history, languages, religions, economy – sourced from the CIA World Factbook.</p>
-        <div class="ld-chip-row"><span>Terrain</span><span>Climate</span><span>History</span><span>Economy</span></div></div>
-      <div class="ld-card tilt"><span class="qi">${ICON.cards}</span><h3>Flashcards from the atlas</h3><p>Pick a region and what to learn. Cards update with the atlas and come back right before you'd forget.</p>
-        <div class="ld-flash">${jp ? `<div><small>Capital of ${esc(jp.name)}?</small><b>${esc(jp.cap[0])}</b></div>` : ''}${ke ? `<div><small>Capital of ${esc(ke.name)}?</small><b>${esc(ke.cap[0])}</b></div>` : ''}</div></div>
-      <div class="ld-card tilt"><span class="qi">${ICON.pin}</span><h3>Map quizzes</h3><p>"Click on Peru." Real maps, real borders, instant feedback.</p>
-        <div class="ld-quiz">${pe ? `Click on <b>${esc(pe.name)}</b><span class="ok">Correct</span>` : ''}</div></div>
-      <div class="ld-card tilt"><span class="qi">${ICON.spark}</span><h3>Ask anything</h3><p>Curious why a border is where it is? Ask Claude on any page and get a clear answer.</p>
-        <div class="ld-ask">Why is Chile so long and thin?</div></div>
-    </div>
-  </section>
-  <section class="ld-sec" id="ld-how">
-    <h2 class="ld-h2">How it works</h2>
-    <div class="ld-steps">
-      <div><b>01</b><h3>Explore</h3><p>Spin the globe or search for anywhere – a country, a state, a tiny town.</p></div>
-      <div><b>02</b><h3>Choose</h3><p>Tick the continents, regions or countries you want, and the facts to learn.</p></div>
-      <div><b>03</b><h3>Practise</h3><p>Lessons, flip cards, quizzes and map challenges. Your progress saves on this device.</p></div>
-    </div>
-  </section>
-  <section class="ld-cta"><h2 class="ld-h2">Start with any country</h2><a class="btn pri ld-big" href="#home">Open the atlas</a></section>
-  <footer class="ld-foot"><span>geographyfactbook.com</span><span>Data: CIA World Factbook, GeoNames, Natural Earth. An independent learning site, not affiliated with the CIA.</span></footer>`;
-  $$('[data-to]').forEach(a => a.onclick = e => { e.preventDefault(); document.getElementById(a.dataset.to)?.scrollIntoView({ behavior: 'smooth' }); });
-  $('#ldMode').onclick = () => $('#modeBtn').click();
-  $('#ldSet').onclick = () => $('#setBtn').click();
-  globe($('#globe'), live);
-  load50().then(() => { if (!live()) return; mapBox($('#ldmap'), { feats: D.f50, proj: ccFocus(['FR', 'DE', 'IT', 'ES', 'PL', 'GB', 'SE', 'GR']), hl: new Set(['IT']), rings: ['IT'], dots: [[41.9, 12.5, 'Rome']], label: 'Map preview' }); });
-}
 function globe(el, live) {
   const svg = d3.select(el).append('svg').attr('aria-label', 'Spinning globe');
   const tip = $('#gtip', el);
@@ -650,7 +600,7 @@ function viewStudy(live) {
       </div>
     </div>
   </div>
-  <div class="sumbar"><div><b id="sumn">0</b> <span id="sumt">questions</span></div><div class="row" style="margin-left:auto"><button class="btn" id="mSave">${editing ? 'Update deck' : 'Save as deck'}</button><button class="btn pri" id="go">Start</button></div></div>`;
+  <div class="sumbar"><div><b id="sumn">0</b> <span id="sumt">questions</span></div><div class="row" style="margin-left:auto">${editing ? '<button class="btn" id="mSave">Update deck</button>' : ''}<button class="btn pri" id="go">Start</button></div></div>`;
   const tree = $('#tree');
   const regCount = cc => [...regs].filter(r => r.startsWith(cc + ':')).length;
   const renderTree = () => {
@@ -731,10 +681,10 @@ function viewStudy(live) {
     const n = cfg.mode === 'learn' ? ccs.length : genCards(ccs, [...kinds], rg).length;
     const shown = cfg.mode === 'game' && cfg.n ? Math.min(cfg.n, n) : n;
     $('#sumn').textContent = fmt(shown); $('#sumt').textContent = cfg.mode === 'learn' ? `place${n === 1 ? '' : 's'} to learn` : cfg.mode === 'game' ? `question${shown === 1 ? '' : 's'}${cfg.t ? ` · ${cfg.t}s each` : ' · no time limit'}` : `card${n === 1 ? '' : 's'}`;
-    $('#go').disabled = !n; $('#mSave').disabled = !genCards(ccs, [...kinds], rg).length;
+    $('#go').disabled = !n; if ($('#mSave')) $('#mSave').disabled = !genCards(ccs, [...kinds], rg).length;
   }
   $('#go').onclick = () => startSession(cfg.mode, [...chosen], [...kinds], null, cfg.mode === 'game' ? cfg.n : 20, { regs: [...regs], gm: cfg.gm, t: cfg.t });
-  $('#mSave').onclick = () => saveDeckModal([...chosen], [...kinds], [...regs]);
+  if ($('#mSave')) $('#mSave').onclick = () => saveDeckModal([...chosen], [...kinds], [...regs]);
   renderTree(); saveCfg();
 }
 async function startSession(mode, ccs, kinds, deck, len = 20, ex = {}) {
@@ -1260,9 +1210,9 @@ async function deckCards(d) {
 }
 async function viewCards(live) {
   const L = decks(); const p = progress();
-  app.innerHTML = `<div class="row" style="justify-content:space-between"><div><h1>Flashcards</h1><p class="mute" style="font-size:18px">${p.reviewed ? `${p.streak} day streak · ${p.mastered} mastered · ${p.due} due today` : 'Pick from 100 ready-made decks, build one from the atlas, or write your own.'}</p></div>
-  <div class="row"><a class="btn pri" href="#study">New deck from the atlas</a><button class="btn" id="newc">Write my own deck</button></div></div>
-  <section class="sec"><h2 style="margin-bottom:14px">My decks</h2><div class="grid" id="dl">${L.length ? '<div class="spin"></div>' : '<div class="card empty" style="grid-column:1/-1">No decks yet. Start from a ready-made one below, build one in Study, or write your own.</div>'}</div></section>
+  app.innerHTML = `<div class="row" style="justify-content:space-between"><div><h1>Flashcards</h1><p class="mute" style="font-size:18px">${p.reviewed ? `${p.streak} day streak · ${p.mastered} mastered · ${p.due} due today` : 'Pick from 100 ready-made decks or write your own.'}</p></div>
+  <div class="row"><button class="btn" id="newc">Write my own deck</button></div></div>
+  <section class="sec"><h2 style="margin-bottom:14px">My decks</h2><div class="grid" id="dl">${L.length ? '<div class="spin"></div>' : '<div class="card empty" style="grid-column:1/-1">No decks yet. Add a ready-made one below or write your own.</div>'}</div></section>
   <section class="sec" id="ready"><div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">Ready-made decks</h2><span class="mute small">${PRESETS.length} decks built from the atlas</span></div>
     <div class="pfilter"><div class="srch"><input type="search" id="pq" placeholder="Search decks: flags, Europe, capitals…" aria-label="Search ready-made decks"></div><div class="row" id="pcats" role="tablist">${[['all', 'All'], ...PCATS].map(([k, n]) => `<button class="chip ${k === 'all' ? 'on' : ''}" data-pc="${k}" role="tab">${esc(n)} <span class="mute">${k === 'all' ? PRESETS.length : PRESETS.filter(p => p.cat === k).length}</span></button>`).join('')}</div></div>
     <div class="pgrid" id="pg"></div></section>`;
