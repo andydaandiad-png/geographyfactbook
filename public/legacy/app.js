@@ -68,19 +68,6 @@ async function loadFlags() {
 }
 new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) n.querySelectorAll?.('img[data-fl]').forEach(i => { const u = D.flagUrl[i.dataset.fl]; if (u && i.src !== u) i.src = u; }); }).observe(app, { childList: true, subtree: true });
 
-/* ================= AI (Claude) ================= */
-let AI = null, aiState = 'wait';
-const aiReady = (window.claude && window.claude.use ? window.claude.use('sample') : Promise.resolve(null))
-  .then(s => { AI = s; aiState = s ? 'on' : 'off'; return s; }).catch(() => { aiState = 'off'; return null; });
-async function aiJSON(prompt) {
-  const s = await aiReady; if (!s) throw { code: 'off' };
-  try { if (s.json) return await s.json(prompt, { modelTier: 'default' }); } catch (e) { if (e && (e.code === 'not_granted' || e.code === 'rate_limited')) throw e; }
-  const r = await s(prompt + '\nReturn only the JSON, no code fences.', { modelTier: 'default' });
-  const t = r.text, a = t.indexOf(t.trim().startsWith('[') ? '[' : '{');
-  return JSON.parse(t.slice(a, Math.max(t.lastIndexOf('}'), t.lastIndexOf(']')) + 1));
-}
-const aiErr = e => e && e.code === 'not_granted' ? 'Claude wasn\'t allowed for this page.' : e && e.code === 'rate_limited' ? 'Claude is busy right now — try again in a minute.' : e && e.code === 'off' ? 'AI guides aren\'t available in this view. Open geographyfactbook on claude.ai to use them.' : 'Something went wrong asking Claude. Try again.';
-
 /* ================= maps ================= */
 let cleanups = [];
 const onClean = f => cleanups.push(f);
@@ -146,7 +133,7 @@ const S = { session: null, free: null, ask: [] };
 const routes = [
   [/^home$/, viewHome], [/^explore$/, viewExplore], [/^continent-([a-z-]+)$/, viewContinent], [/^country-([a-z]{2})$/, viewCountry],
   [/^state-([a-z]{2})-(\d+)$/, viewState], [/^city-([a-z]{2})-(\d+)$/, viewCity], [/^oceans$/, viewOceans], [/^ocean-([a-z]+)$/, viewOcean],
-  [/^place$/, viewFree], [/^info-([a-z]{2})$/, viewInfo], [/^study$/, viewStudy], [/^session$/, viewSession], [/^cards$/, viewCards], [/^deck-([a-z0-9]+)$/, viewDeck], [/^learn-([a-z]{2})$/, viewLearnCountry], [/^learnc-([a-z-]+)$/, viewLearnCont], [/^locker$/, viewLocker]
+  [/^info-([a-z]{2})$/, viewInfo], [/^study$/, viewStudy], [/^session$/, viewSession], [/^cards$/, viewCards], [/^deck-([a-z0-9]+)$/, viewDeck], [/^learn-([a-z]{2})$/, viewLearnCountry], [/^learnc-([a-z-]+)$/, viewLearnCont], [/^locker$/, viewLocker]
 ];
 let navTok = 0;
 function route() {
@@ -205,8 +192,8 @@ function searchIdx(q, n = 12) {
   const render = () => {
     const v = q.value.trim(); if (!v) { box.classList.remove('show'); return; }
     items = searchIdx(v);
-    items.push({ t: `Learn about “${v}” with Claude`, k: 'Any town, river, mountain…', free: v });
-    box.innerHTML = items.map((x, i) => `<a href="#${x.free ? 'place' : esc(x.h)}" data-i="${i}" class="${i === sel ? 'sel' : ''}" role="option">${x.cc ? flag(x.cc, 28, 21) : x.dot ? `<span class="dot" style="background:${x.dot}"></span>` : x.free ? '<span class="ai-badge">AI</span>' : '<span class="dot" style="background:var(--sea)"></span>'}<span>${esc(x.t)}</span><small>${esc(x.k)}</small></a>`).join('');
+    box.innerHTML = items.map((x, i) => `<a href="#${esc(x.h)}" data-i="${i}" class="${i === sel ? 'sel' : ''}" role="option">${x.cc ? flag(x.cc, 28, 21) : x.dot ? `<span class="dot" style="background:${x.dot}"></span>` : '<span class="dot" style="background:var(--sea)"></span>'}<span>${esc(x.t)}</span><small>${esc(x.k)}</small></a>`).join('');
+    if (!items.length) box.innerHTML = `<p class="mute small" style="padding:10px 14px;margin:0">No places match “${esc(v)}”</p>`;
     box.classList.add('show');
   };
   q.addEventListener('focus', () => { buildIndex().then(() => { if (q.value) render(); }); if (q.value) render(); });
@@ -219,7 +206,7 @@ function searchIdx(q, n = 12) {
   });
   box.addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); choose(items[+a.dataset.i]); });
   document.addEventListener('click', e => { if (!e.target.closest('.srch')) box.classList.remove('show'); });
-  function choose(x) { if (!x) return; box.classList.remove('show'); q.value = ''; q.blur(); if (x.free) { S.free = { name: x.free }; go('place'); } else go(x.h); }
+  function choose(x) { if (!x) return; box.classList.remove('show'); q.value = ''; q.blur(); go(x.h); }
 }
 
 /* ================= shared UI ================= */
@@ -240,54 +227,8 @@ function tabs(el, list) { // list: [[name, renderFn]]
   el.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(+b.dataset.t); });
   show(0);
 }
-function askBox(el, label, context, live) {
-  const sugg = [`Why is ${label} important?`, `What is the landscape of ${label} like?`, `Tell me 3 surprising facts about ${label}`, `How did ${label} get its name?`];
-  el.innerHTML = `<div class="ask"><div class="row" style="justify-content:space-between"><h3>Ask anything about ${esc(label)}</h3><span class="ai-badge">Answers by Claude</span></div>
-  <div class="sugg">${sugg.map(s => `<button class="chip" type="button">${esc(s)}</button>`).join('')}</div>
-  <form><input type="text" placeholder="e.g. What wars happened here?" aria-label="Your question"><button class="btn pri">Ask</button></form><div class="ans md" aria-live="polite"></div></div>`;
-  const inp = $('input', el), ans = $('.ans', el), btn = $('form .btn', el); let hist = [], ctl;
-  const ask = async q => {
-    if (!q.trim()) return;
-    if (ctl) ctl.abort(); ctl = new AbortController(); onClean(() => ctl.abort());
-    ans.classList.add('show'); ans.innerHTML = '<span class="spin"></span>'; btn.disabled = true;
-    const s = await aiReady; if (!live()) return;
-    if (!s) { ans.textContent = aiErr({ code: 'off' }); btn.disabled = false; return; }
-    const sys = `You are a friendly geography tutor on a learning website. The student is reading about ${label}. Context: ${context}. Answer clearly in 80–180 words for a curious student. Use **bold** for key terms. Be accurate; if unsure, say so.`;
-    hist.push({ role: 'user', content: (hist.length ? '' : sys + '\n\nQuestion: ') + q });
-    try {
-      const r = await s(hist, { signal: ctl.signal, cache: false, onText: ({ text }) => { if (live()) ans.innerHTML = md(text); } });
-      if (!live()) return; ans.innerHTML = md(r.text); hist.push({ role: 'assistant', content: r.text }); hist = hist.slice(-8);
-    } catch (e) { if (live() && e?.name !== 'AbortError') { ans.textContent = aiErr(e); hist.pop(); } }
-    btn.disabled = false;
-  };
-  $('form', el).addEventListener('submit', e => { e.preventDefault(); ask(inp.value); inp.value = ''; });
-  $('.sugg', el).addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) ask(b.textContent); });
-}
-async function aiGuide(el, kind, name, ctx, live) {
-  const key = 'ai:' + kind + ':' + name + ':' + ctx;
-  const cache = store.get('aicache', {});
-  const render = g => {
-    el.innerHTML = `<div class="row" style="justify-content:space-between;margin:28px 0 12px"><h2>Deep guide</h2><span class="ai-badge">Written by Claude · double-check key facts</span></div>
-    ${g.summary ? `<p style="font-size:18px;max-width:75ch">${md(g.summary)}</p>` : ''}
-    ${(g.quickFacts || []).length ? `<div class="facts">${g.quickFacts.map(f => factBox(f.label, esc(f.value))).join('')}</div>` : ''}
-    <div style="margin-top:16px">${deepItems((g.sections || []).filter(s => s && s.text).map(s => [s.title, s.text]))}</div>
-    <button class="btn sm" id="regen" style="margin-top:12px">Rewrite guide</button>`;
-    $('#regen', el).onclick = () => { delete cache[key]; store.set('aicache', cache); gen(); };
-  };
-  const gen = async () => {
-    el.innerHTML = `<div class="card row" style="margin-top:24px"><span class="spin"></span><div><b>Claude is writing a deep guide to ${esc(name)}…</b><div class="mute small">Physical geography, climate, history, people, economy and landmarks</div></div></div>`;
-    try {
-      const g = await aiJSON(`You write geography study guides for a learning website for students (around ages 11–15, but with real depth and accuracy). Topic: the ${kind} "${name}"${ctx ? ` (${ctx})` : ''}.
-Return ONLY JSON of this shape: {"summary": "2–3 sentences", "quickFacts": [{"label": "short label", "value": "short value"}], "sections": [{"title": "…", "text": "…"}]}
-quickFacts: 5–8 items such as population, area, elevation, founded, nickname, famous for — only facts you are confident of.
-sections, in this order: "Physical geography", "Climate", "History", "People & culture", "Economy", "Landmarks & places to see", "Fun facts". Each text 70–150 words of plain prose; use **bold** for key terms. Say "about" for uncertain numbers. If the place is unknown or ambiguous, explain that in summary and return an empty sections array.`);
-      if (!live()) return;
-      cache[key] = g; const ks = Object.keys(cache); if (ks.length > 60) delete cache[ks[0]];
-      store.set('aicache', cache); render(g);
-    } catch (e) { if (live()) el.innerHTML = `<div class="card" style="margin-top:24px"><b>Deep guide</b><p class="mute">${esc(aiErr(e))}</p><button class="btn sm" id="retry">Try again</button></div>`, $('#retry', el).onclick = gen; }
-  };
-  if (cache[key]) render(cache[key]); else gen();
-}
+function askBox() { /* removed: no AI on the site */ }
+function aiGuide() { /* removed: no AI on the site */ }
 
 /* ================= HOME ================= */
 function viewHome(live) {
@@ -431,7 +372,7 @@ async function viewCountry(code, live) {
   if (d.states.length) T.push([`States & regions (${d.states.length})`, el => { el.innerHTML = `<p class="mute">First-level divisions of ${esc(c.name)} (states, provinces, regions, counties…). Open one for a deep guide.</p><div class="list">${d.states.map((s, i) => `<a href="#state-${c.cc.toLowerCase()}-${i}"><span>${esc(s[0])}</span><small>${esc(s[1])}</small></a>`).join('')}</div>`; }]);
   if (d.cities.length) T.push([`Cities (${d.cities.length})`, el => { el.innerHTML = `<p class="mute">Cities and towns with 15,000+ people, biggest first. For smaller towns, use search.</p><div class="list">${d.cities.slice(0, 400).map((s, i) => `<a href="#city-${c.cc.toLowerCase()}-${i}"><span>${esc(s[0])}</span><small>${fmt(s[1])}</small></a>`).join('')}</div>${d.cities.length > 400 ? `<p class="mute small">Showing the 400 largest. Search to find any of the others.</p>` : ''}`; }]);
   if (c.borders.length) T.push([`Neighbours (${c.borders.length})`, el => el.innerHTML = `<div class="cgrid">${c.borders.map(b => D.c3[b]).filter(Boolean).map(x => `<a class="ccard" href="#country-${x.cc.toLowerCase()}">${flag(x.cc)}<div><b>${esc(x.name)}</b><small>${esc(x.cap[0] || '')}</small></div></a>`).join('')}</div>`]);
-  if (!d.info.length) T.unshift(['Deep guide', el => aiGuide(el, 'country or territory', c.name, c.sub, live)]);
+  if (!d.info.length) T.unshift(['Overview', el => el.innerHTML = `<p class="mute">The CIA World Factbook has no separate guide for ${esc(c.name)}. The key facts above cover the basics.</p>`]);
   tabs($('#ptabs'), T);
   askBox($('#pask'), c.name, `${c.name} is in ${c.sub}, ${c.cont}. Capital: ${c.cap.join(', ')}. Population about ${fmt(c.pop)}.`, live);
 }
@@ -472,14 +413,6 @@ async function viewCity(code, i, live) {
   placeShell({ crumbs: `<a href="#explore">Explore</a> › <a href="#country-${code}">${esc(c.name)}</a> › Cities`, title: s[0], sub: (isCap ? 'Capital city of ' : 'City in ') + c.name, cc: c.cc, ll: [s[2], s[3]],
     facts: factBox('Country', `<a href="#country-${code}">${esc(c.name)}</a>`) + factBox('Population', fmt(s[1])) + factBox('Rank in country', '#' + (+i + 1)) + factBox('Coordinates', `${s[2].toFixed(2)}°, ${s[3].toFixed(2)}°`) + (isCap ? factBox('Status', 'National capital') : ''),
     kind: 'city or town', aiName: s[0], aiCtx: c.name, nearLL: [s[2], s[3]], live, zoomK: 5, nearKm: 200 });
-}
-function viewFree(live) {
-  if (!S.free) return go('explore');
-  const n = S.free.name;
-  app.innerHTML = `<div class="crumbs"><a href="#explore">Explore</a> › Search</div><h1>${esc(n)}</h1><p class="mute">Any place on Earth – a town, river, mountain, island, desert or region. Claude writes the guide.</p><div id="aig"></div><div id="pask"></div>${sourcesFor('place', { name: n })}`;
-  PLACE = n;
-  aiGuide($('#aig'), 'place', n, '', live);
-  askBox($('#pask'), n, n, live);
 }
 
 /* ================= OCEANS ================= */
@@ -1285,7 +1218,7 @@ function sourcesFor(kind, o) {
   if (kind === 'continent') L = [['Wikipedia', wiki(o.name === 'Oceania' ? 'Oceania' : o.name), 'Overview with sources'], ['Britannica', brit(o.name), 'Expert-written encyclopaedia'], ['National Geographic Education', 'https://education.nationalgeographic.org/resource/continent/', 'What continents are and how they formed'], ['CIA World Factbook', 'https://www.cia.gov/the-world-factbook/', 'Country-by-country facts']];
   if (kind === 'ocean') L = [['CIA World Factbook', `https://www.cia.gov/the-world-factbook/oceans/${slugify(o.name)}/`, 'Source of the facts on this page'], ['NOAA Ocean Service', 'https://oceanservice.noaa.gov/facts/', 'US government ocean facts'], ['Wikipedia', wiki(o.name), 'Overview with sources']];
   if (kind === 'place') L = [['Wikipedia', wikiSearch(o.name + (o.ctx ? ' ' + o.ctx : '')), 'Search for this place'], ['GeoNames', `https://www.geonames.org/search.html?q=${encodeURIComponent(o.name)}${o.cc ? '&country=' + o.cc : ''}`, 'Source of city population and coordinates'], ['Britannica', brit(o.name), 'Expert-written encyclopaedia']];
-  return `<div class="sources"><h3>Sources &amp; further reading</h3><p class="mute small">${kind === 'place' ? 'Population and location come from GeoNames. The deep guide is written by Claude – check important facts with these sources.' : 'Facts on this page come from the sources below. Each link opens in a new tab.'}</p><ul>${L.map(([n, u, d]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a><span>${esc(d)}</span></li>`).join('')}</ul></div>`;
+  return `<div class="sources"><h3>Sources &amp; further reading</h3><p class="mute small">${kind === 'place' ? 'Population and location come from GeoNames. Use these sources to read more.' : 'Facts on this page come from the sources below. Each link opens in a new tab.'}</p><ul>${L.map(([n, u, d]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a><span>${esc(d)}</span></li>`).join('')}</ul></div>`;
 }
 
 /* ================= GLOSSARY TERMS ================= */
@@ -1319,7 +1252,7 @@ function termPop(btn) {
   const sent = (box?.textContent || '').split(/(?<=[.;!?\n])\s+/).find(x => x.toLowerCase().includes(btn.textContent.toLowerCase())) || '';
   const quote = sent.trim().slice(0, 180);
   const pop = document.createElement('div'); pop.className = 'tpop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Definition of ' + btn.textContent);
-  pop.innerHTML = `<div class="row" style="justify-content:space-between;gap:8px"><b class="tw">${esc(btn.textContent)}</b><button class="tx" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><p>${esc(g.d)}</p>${quote ? `<div class="tq"><small>In this guide</small>“${esc(quote)}${quote.length >= 180 ? '…' : ''}”</div>` : ''}<p class="te"><b>What it means here:</b> ${esc(g.e.replace(/\{P\}/g, place))}</p><button class="btn sm" id="tAsk">Ask Claude to explain more</button><div class="tans md"></div>`;
+  pop.innerHTML = `<div class="row" style="justify-content:space-between;gap:8px"><b class="tw">${esc(btn.textContent)}</b><button class="tx" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><p>${esc(g.d)}</p>${quote ? `<div class="tq"><small>In this guide</small>“${esc(quote)}${quote.length >= 180 ? '…' : ''}”</div>` : ''}<p class="te"><b>What it means here:</b> ${esc(g.e.replace(/\{P\}/g, place))}</p>`;
   document.body.appendChild(pop);
   const r = btn.getBoundingClientRect(), W = Math.min(360, innerWidth - 24);
   pop.style.width = W + 'px';
@@ -1327,11 +1260,6 @@ function termPop(btn) {
   const h = pop.offsetHeight; const below = r.bottom + 10 + h < innerHeight;
   pop.style.left = left + 'px'; pop.style.top = (below ? r.bottom + 10 : Math.max(12, r.top - h - 10)) + 'px';
   pop.querySelector('.tx').onclick = closeTerm; btn.setAttribute('aria-expanded', 'true'); pop._btn = btn;
-  pop.querySelector('#tAsk').onclick = async e => {
-    const a = pop.querySelector('.tans'); e.target.disabled = true; a.innerHTML = '<span class="spin"></span>';
-    const s = await aiReady; if (!s) { a.textContent = aiErr({ code: 'off' }); return; }
-    try { const r2 = await s(`Explain the geography term "${btn.textContent}" to a 12-year-old in 3–4 sentences, then give one concrete example using ${place}${quote ? ` (the guide says: "${quote}")` : ''}.`, { onText: ({ text }) => a.innerHTML = md(text) }); a.innerHTML = md(r2.text); } catch (er) { a.textContent = aiErr(er); }
-  };
 }
 function closeTerm() { const p = $('.tpop'); if (p) { p._btn?.setAttribute('aria-expanded', 'false'); p.remove(); } }
 document.addEventListener('click', e => { const t = e.target.closest('.term'); if (t) { e.preventDefault(); termPop(t); return; } if (!e.target.closest('.tpop')) closeTerm(); });
@@ -1352,7 +1280,7 @@ async function viewInfo(code, live) {
   <div id="isrc"></div>`;
   $('#isrc').innerHTML = sourcesFor('country', c);
   const info = await loadInfo(c.cc); if (!live()) return;
-  if (!info.length) { $('#ibody').innerHTML = `<div class="card"><p>The CIA World Factbook doesn't have a separate entry for ${esc(c.name)}. Use the Claude guide on its page instead.</p></div>`; return; }
+  if (!info.length) { $('#ibody').innerHTML = `<div class="card"><p>The CIA World Factbook doesn't have a separate entry for ${esc(c.name)}. The key facts are on its page.</p></div>`; return; }
   $('#inav').innerHTML = info.map(([t, items], i) => `<a href="#" data-s="${i}">${esc(t)} <small>${items.length}</small></a>`).join('');
   const render = q => {
     const qq = norm(q.trim()); let n = 0;
