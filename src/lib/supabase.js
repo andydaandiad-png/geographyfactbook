@@ -11,7 +11,7 @@ export const usernameEmail = u => `${u.trim().toLowerCase()}@users.geographyfact
 export async function signUp(username, password) {
   const r = await fetch(`${url}/functions/v1/signup`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
+    headers: { 'Content-Type': 'application/json', apikey: key },
     body: JSON.stringify({ username, password })
   });
   const j = await r.json().catch(() => ({}));
