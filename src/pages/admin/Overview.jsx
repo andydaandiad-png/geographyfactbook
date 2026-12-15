@@ -33,7 +33,7 @@ export default function Overview() {
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
 
   const gaLink = <Button variant="secondary" size="sm" label="Open Google Analytics" href="https://analytics.google.com/" target="_blank" rel="noreferrer" />;
-  if (error === 'setup') return <Banner status="info" title="Google Analytics isn't connected yet" description="Add the GA_SA_KEY and GA_PROPERTY_ID secrets in Supabase to show visitor numbers here." endContent={gaLink} />;
+  if (error === 'setup') return <Banner status="info" title="Google Analytics isn't connected yet" description="Add the Google Analytics secrets in Supabase to show visitor numbers here." endContent={gaLink} />;
   if (error) return <Banner status="error" title="Couldn't load Google Analytics" description={error} endContent={gaLink} />;
   if (!data) return <Text color="secondary">Loading visitor numbers…</Text>;
   const p = data.periods, max = Math.max(1, ...data.daily.map(d => d.users));

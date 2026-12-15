@@ -34,6 +34,20 @@ async function googleToken(sa: { client_email: string; private_key: string }) {
   return cached.token;
 }
 
+// Signs in as the site owner's own Google account with a saved refresh token.
+// Secrets: GA_CLIENT_ID, GA_CLIENT_SECRET, GA_REFRESH_TOKEN (used instead of GA_SA_KEY when set).
+async function oauthToken(o: { id?: string; secret?: string; refresh?: string }) {
+  if (cached && cached.exp > Date.now() + 60_000) return cached.token;
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'refresh_token', client_id: o.id!, client_secret: o.secret!, refresh_token: o.refresh! }),
+  });
+  const t = await r.json();
+  if (!r.ok) throw new Error('Google sign-in failed: ' + (t.error_description || t.error || r.status));
+  cached = { token: t.access_token, exp: Date.now() + t.expires_in * 1000 };
+  return cached.token;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const auth = req.headers.get('Authorization') ?? '';
@@ -46,9 +60,11 @@ Deno.serve(async (req) => {
   if (!me?.is_admin) return json({ error: 'Only verified accounts can see this' }, 403);
 
   const rawKey = Deno.env.get('GA_SA_KEY'), prop = Deno.env.get('GA_PROPERTY_ID');
-  if (!rawKey || !prop) return json({ error: 'Google Analytics is not connected yet', setup: true }, 503);
+  const oauth = { id: Deno.env.get('GA_CLIENT_ID'), secret: Deno.env.get('GA_CLIENT_SECRET'), refresh: Deno.env.get('GA_REFRESH_TOKEN') };
+  const hasOAuth = !!(oauth.id && oauth.secret && oauth.refresh);
+  if (!prop || (!hasOAuth && !rawKey)) return json({ error: 'Google Analytics is not connected yet', setup: true }, 503);
   try {
-    const token = await googleToken(JSON.parse(rawKey));
+    const token = hasOAuth ? await oauthToken(oauth) : await googleToken(JSON.parse(rawKey!));
     const ga = async (path: string, body: unknown) => {
       const r = await fetch(`https://analyticsdata.googleapis.com/v1beta/properties/${prop}:${path}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json(); if (!r.ok) throw new Error(j.error?.message || 'Google Analytics error ' + r.status); return j;
