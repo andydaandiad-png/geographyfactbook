@@ -119,7 +119,7 @@ function focusProj(target, center, pad = 26, maxK = 14, minK = .42) {
     return p;
   };
 }
-function ccFocus(ccs) { // projection fitting a set of countries by their centre points
+function ccFocus(ccs) { // projection fitting a set of countries by their center points
   const pts = ccs.map(cc => D.cc[cc]).filter(Boolean).map(c => [c.ll[1], c.ll[0]]);
   if (!pts.length) return worldProj;
   const ctr = d3.geoCentroid({ type: 'MultiPoint', coordinates: pts });
@@ -155,29 +155,30 @@ let IDX = null, idxP = null;
 function buildIndex() {
   if (idxP) return idxP;
   const base = [];
-  for (const c of CONT) base.push({ t: c.name, k: 'Continent', h: 'continent-' + c.id, dot: c.color });
-  for (const o of ['Pacific', 'Atlantic', 'Indian', 'Southern', 'Arctic']) base.push({ t: o + ' Ocean', k: 'Ocean', h: 'ocean-' + o.toLowerCase() });
+  for (const c of CONT) base.push({ t: c.name, k: 'Continent', h: 'continent-' + c.id, dot: c.color, ty: 'place' });
+  for (const o of ['Pacific', 'Atlantic', 'Indian', 'Southern', 'Arctic']) base.push({ t: o + ' Ocean', k: 'Ocean', h: 'ocean-' + o.toLowerCase(), ty: 'place' });
   for (const c of D.list) {
-    base.push({ t: c.name, k: c.sub, h: 'country-' + c.cc.toLowerCase(), cc: c.cc, w: 3 });
-    if (c.official !== c.name) base.push({ t: c.official, k: 'Country', h: 'country-' + c.cc.toLowerCase(), cc: c.cc, w: 1 });
-    for (const cap of c.cap) base.push({ t: cap, k: 'Capital of ' + c.name, h: 'country-' + c.cc.toLowerCase(), cc: c.cc, w: 2 });
+    base.push({ t: c.name, k: c.sub, h: 'country-' + c.cc.toLowerCase(), cc: c.cc, w: 3, ty: 'country' });
+    if (c.official !== c.name) base.push({ t: c.official, k: 'Country', h: 'country-' + c.cc.toLowerCase(), cc: c.cc, w: 1, ty: 'country' });
+    for (const cap of c.cap) base.push({ t: cap, k: 'Capital of ' + c.name, h: 'country-' + c.cc.toLowerCase(), cc: c.cc, w: 2, ty: 'city' });
   }
   IDX = base.map(x => (x.n = norm(x.t), x));
   idxP = loadAllDeep().then(() => {
     const more = [];
     for (const [cc, d] of Object.entries(D.deep)) {
       const cn = D.cc[cc]?.name || cc;
-      d.states.forEach((s, i) => more.push({ t: s[0], k: 'State/region · ' + cn, h: `state-${cc.toLowerCase()}-${i}`, cc, w: 1 }));
-      d.cities.forEach((s, i) => more.push({ t: s[0], k: 'City · ' + cn, h: `city-${cc.toLowerCase()}-${i}`, cc, w: s[1] > 1e6 ? 1.5 : s[1] > 2e5 ? .8 : .3, pop: s[1] }));
+      d.states.forEach((s, i) => more.push({ t: s[0], k: 'State/region · ' + cn, h: `state-${cc.toLowerCase()}-${i}`, cc, w: 1, ty: 'state' }));
+      d.cities.forEach((s, i) => more.push({ t: s[0], k: 'City · ' + cn, h: `city-${cc.toLowerCase()}-${i}`, cc, w: s[1] > 1e6 ? 1.5 : s[1] > 2e5 ? .8 : .3, pop: s[1], ty: 'city' }));
     }
     IDX = IDX.concat(more.map(x => (x.n = norm(x.t), x)));
   });
   return idxP;
 }
-function searchIdx(q, n = 12) {
+function searchIdx(q, n = 12, ty = 'all') {
   const qq = norm(q.trim()); if (!qq || !IDX) return [];
   const out = [];
   for (const x of IDX) {
+    if (ty !== 'all' && x.ty !== ty) continue;
     let s = 0;
     if (x.n === qq) s = 100; else if (x.n.startsWith(qq)) s = 60; else if (x.n.includes(' ' + qq)) s = 35; else if (qq.length > 2 && x.n.includes(qq)) s = 20; else continue;
     out.push([s + (x.w || 1) * 4 - x.n.length * .05, x]);
@@ -188,12 +189,14 @@ function searchIdx(q, n = 12) {
   return res;
 }
 {
-  const q = $('#q'), box = $('#sres'); let sel = -1, items = [];
+  const q = $('#q'), box = $('#sres'); let sel = -1, items = [], ty = 'all';
+  const FILTERS = [['all', 'All'], ['country', 'Countries'], ['state', 'States'], ['city', 'Cities']];
   const render = () => {
     const v = q.value.trim(); if (!v) { box.classList.remove('show'); return; }
-    items = searchIdx(v);
-    box.innerHTML = items.map((x, i) => `<a href="#${esc(x.h)}" data-i="${i}" class="${i === sel ? 'sel' : ''}" role="option">${x.cc ? flag(x.cc, 28, 21) : x.dot ? `<span class="dot" style="background:${x.dot}"></span>` : '<span class="dot" style="background:var(--sea)"></span>'}<span>${esc(x.t)}</span><small>${esc(x.k)}</small></a>`).join('');
-    if (!items.length) box.innerHTML = `<p class="mute small" style="padding:10px 14px;margin:0">No places match “${esc(v)}”</p>`;
+    items = searchIdx(v, ty === 'all' ? 12 : 30, ty);
+    const chips = `<div class="sfilt" role="group" aria-label="Search in">${FILTERS.map(([k, n]) => `<button type="button" data-ty="${k}" class="${k === ty ? 'on' : ''}" aria-pressed="${k === ty}">${n}</button>`).join('')}</div>`;
+    box.innerHTML = chips + items.map((x, i) => `<a href="#${esc(x.h)}" data-i="${i}" class="${i === sel ? 'sel' : ''}" role="option">${x.cc ? flag(x.cc, 28, 21) : x.dot ? `<span class="dot" style="background:${x.dot}"></span>` : '<span class="dot" style="background:var(--sea)"></span>'}<span>${esc(x.t)}</span><small>${esc(x.k)}</small></a>`).join('');
+    if (!items.length) box.innerHTML = chips + `<p class="mute small" style="padding:10px 14px;margin:0">No ${ty === 'all' ? 'places' : FILTERS.find(f => f[0] === ty)[1].toLowerCase()} match “${esc(v)}”${IDX && IDX.length < 2000 ? ' yet – still loading states and cities' : ''}</p>`;
     box.classList.add('show');
   };
   q.addEventListener('focus', () => { buildIndex().then(() => { if (q.value) render(); }); if (q.value) render(); });
@@ -204,8 +207,9 @@ function searchIdx(q, n = 12) {
     else if (e.key === 'Enter') { e.preventDefault(); choose(items[Math.max(sel, 0)]); }
     else if (e.key === 'Escape') { box.classList.remove('show'); q.blur(); }
   });
-  box.addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); choose(items[+a.dataset.i]); });
-  document.addEventListener('click', e => { if (!e.target.closest('.srch')) box.classList.remove('show'); });
+  box.addEventListener('mousedown', e => { if (e.target.closest('[data-ty]')) e.preventDefault(); });
+  box.addEventListener('click', e => { const f = e.target.closest('[data-ty]'); if (f) { e.preventDefault(); e.stopPropagation(); ty = f.dataset.ty; sel = -1; buildIndex().then(render); render(); q.focus(); return; } const a = e.target.closest('a'); if (!a) return; e.preventDefault(); choose(items[+a.dataset.i]); });
+  document.addEventListener('click', e => { if (e.target.isConnected && !e.target.closest('.srch')) box.classList.remove('show'); });
   function choose(x) { if (!x) return; box.classList.remove('show'); q.value = ''; q.blur(); go(x.h); }
 }
 
@@ -234,7 +238,7 @@ function tabs(el, list) { // list: [[name, renderFn]]
 /* ================= WIKIPEDIA: history and photos =================
    Loaded live in the visitor's browser from Wikipedia's public API.
    Text is CC BY-SA 4.0 (credited under each block); photos link to their
-   Wikimedia Commons pages, where each photo's author and licence are listed. */
+   Wikimedia Commons pages, where each photo's author and license are listed. */
 const WIKI = 'https://en.wikipedia.org';
 const wikiCache = new Map();
 const wikiGet = url => { if (!wikiCache.has(url)) wikiCache.set(url, fetch(url).then(r => r.ok ? r.json() : Promise.reject(r.status)).catch(e => { wikiCache.delete(url); throw e; })); return wikiCache.get(url); };
@@ -268,11 +272,89 @@ function wikiHistory(a) {
   }
   return pick;
 }
-async function wikiPhotos(title, max = 24) {
-  const j = await wikiGet(`${WIKI}/api/rest_v1/page/media-list/${encodeURIComponent(title.replace(/ /g, '_'))}`);
-  const bad = /flag|coat_of_arms|coat of arms|\bmap\b|locator|location|logo|icon|seal|emblem|symbol|chart|graph|diagram|signature|banknote|coin|stamp|anthem|\.svg$|\.gif$|\.ogg$|\.webm$/i;
+async function wikiPhotos(title, max = 40) {
+  const t = encodeURIComponent(title.replace(/ /g, '_'));
+  const [j, sj] = await Promise.all([
+    wikiGet(`${WIKI}/api/rest_v1/page/media-list/${t}`),
+    wikiGet(`${WIKI}/w/api.php?action=parse&page=${t}&prop=sections&redirects=1&format=json&origin=*`).catch(() => null)]);
+  // section index -> [its own title, its top-level section title]
+  const secs = { 0: ['', ''] }; let top = '';
+  for (const x of sj?.parse?.sections || []) { if (x.toclevel === 1) top = x.line; secs[x.index] = [x.line.replace(/<[^>]+>/g, ''), top.replace(/<[^>]+>/g, '')]; }
+  const bad = /flag|coat_of_arms|coat of arms|\bmap\b|_map|map_|locator|location|logo|icon|seal|emblem|symbol|chart|graph|diagram|signature|banknote|coin|stamp|anthem|\.svg$|\.gif$|\.ogg$|\.webm$/i;
   return (j.items || []).filter(it => it.type === 'image' && it.srcset?.length && !bad.test(it.title))
-    .slice(0, max).map(it => ({ src: 'https:' + it.srcset[0].src, big: 'https:' + it.srcset[it.srcset.length - 1].src, caption: it.caption?.text || '', file: `${WIKI}/wiki/${encodeURIComponent(it.title.replace(/ /g, '_'))}` }));
+    .slice(0, max).map(it => ({ src: 'https:' + it.srcset[0].src, big: 'https:' + it.srcset[it.srcset.length - 1].src, caption: it.caption?.text || '', file: `${WIKI}/wiki/${encodeURIComponent(it.title.replace(/ /g, '_'))}`, sec: (secs[it.section_id] || ['', ''])[0], top: (secs[it.section_id] || ['', ''])[1] }));
+}
+// Which "All facts" (CIA Factbook) section a Wikipedia section's photos belong next to
+const PHOTO_TOPIC = [[/geograph|climate|environment|biodiversity|wildlife|flora|fauna|landscape|nature|region|topograph/i, /geograph|environment/i],
+  [/demograph|culture|religion|language|education|health|sport|cuisine|music|art|architecture|literature|cinema|people|ethnic|society|media|festiv/i, /people|society/i],
+  [/politic|government|administrative|foreign|law|subdivision|military|defen/i, /government|military/i],
+  [/econom|touris|agricultur|industr|science|technolog|trade|mining|energy|infrastructure|transport/i, /economy|energy|transport/i]];
+let PAGE_PICS = null; // { pics, take(topicRegex) } for the current page
+const photoFig = (p, i, cls = '') => `<button class="wk-ph ${cls}" data-pi="${i}" aria-label="${esc(p.caption || 'Photo')}"><img src="${p.src}" alt="${esc(p.caption)}" loading="lazy" decoding="async">${p.caption ? `<span class="wk-cap">${esc(p.caption.length > 110 ? p.caption.slice(0, 105).replace(/\s\S*$/, '') + '…' : p.caption)}</span>` : ''}</button>`;
+const photoRow = (list, all) => list.length ? `<div class="wk-row n${Math.min(list.length, 3)}">${list.map(p => photoFig(p, all.indexOf(p))).join('')}</div>` : '';
+function openPhoto(pics, i, label) {
+  const show = () => { const p = pics[i]; return `<figure class="wk-lb"><img src="${p.big}" alt="${esc(p.caption)}"><figcaption>${esc(p.caption || label)}<br><a href="${p.file}" target="_blank" rel="noopener">Photo source, author and license</a></figcaption><div class="row" style="justify-content:space-between;margin-top:12px"><button class="btn" data-nav="-1">← Previous</button><span class="mute small">${i + 1} / ${pics.length}</span><button class="btn" data-nav="1">Next →</button></div></figure>`; };
+  modal(show(), () => { const box = $('#modalc'); box.classList.add('wide'); box.onclick = ev => { const n = ev.target.closest('[data-nav]'); if (!n) return; i = (i + +n.dataset.nav + pics.length) % pics.length; box.querySelector('.wk-lb').outerHTML = show(); }; });
+}
+// Puts the page's remaining photos next to the matching "All facts" sections.
+function placeFactPhotos(root) {
+  if (!PAGE_PICS || !root) return;
+  $$('.isec', root).forEach(sec => {
+    if (sec.querySelector('.wk-row')) return;
+    const h = sec.querySelector('.isec-h')?.textContent || '';
+    const want = PHOTO_TOPIC.find(([, f]) => f.test(h)); if (!want) return;
+    const keep = PAGE_PICS.fact || (PAGE_PICS.fact = {});
+    const got = keep[h] || (keep[h] = PAGE_PICS.take(want[0], 3)); if (!got.length) return;
+    sec.querySelector('.isec-h').insertAdjacentHTML('afterend', photoRow(got, PAGE_PICS.pics));
+  });
+}
+document.addEventListener('click', e => { const b = e.target.closest('.wk-ph[data-pi]'); if (!b || !PAGE_PICS) return; openPhoto(PAGE_PICS.pics, +b.dataset.pi, PAGE_PICS.label); });
+
+// Renders an overview and the full history for a place into el, with photos placed in the sections they belong to.
+async function wikiBlock(el, { query, exact, label }, live) {
+  if (!el) return;
+  PAGE_PICS = null;
+  el.innerHTML = `<section class="wk"><div class="wk-hero sk"></div></section>`;
+  let title;
+  try { title = await wikiTitle(query, exact); } catch { title = null; }
+  if (!live()) return;
+  if (!title) { el.innerHTML = ''; return; }
+  const [art, pics] = await Promise.all([wikiArticle(title).catch(() => null), wikiPhotos(title).catch(() => [])]);
+  if (!live()) return;
+  const used = new Set();
+  const take = (test, n) => { const out = []; for (const p of pics) { if (out.length >= n) break; if (!used.has(p) && test(p)) { used.add(p); out.push(p); } } return out; };
+  PAGE_PICS = { pics, label, take: (re, n) => take(p => re.test(p.top) || re.test(p.sec), n) };
+  const hist = art ? wikiHistory(art) : [];
+  const para = p => `<p>${esc(p)}</p>`;
+  const link = `<a href="${WIKI}/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}" target="_blank" rel="noopener">Wikipedia</a>`;
+  const credit = `<p class="wk-credit">Text from ${link}, available under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Photos from Wikimedia Commons – tap one for its author and license.</p>`;
+  const hero = take(p => !p.sec, 1)[0] || take(() => true, 1)[0];
+  const leadPics = take(p => !p.sec, 2);
+  // history: each subsection gets the photos from its own Wikipedia section
+  const histHTML = hist.map((h, i) => {
+    const mine = take(p => p.sec === h.title, 2);
+    const hh = h.level > 2 || i ? `<h${Math.min(h.level + 1, 5)} id="wkh${i}">${esc(h.title)}</h${Math.min(h.level + 1, 5)}>` : `<span id="wkh${i}"></span>`;
+    return hh + (h.paras[0] ? para(h.paras[0]) : '') + photoRow(mine, pics) + h.paras.slice(1).map(para).join('');
+  }).join('');
+  // any history photos that weren't matched to a subsection go at the end of the history
+  const histLeft = take(p => /histor|etymolog/i.test(p.top), 3);
+  el.innerHTML = `
+    ${art?.lead.length ? `<section class="wk" id="wk-about"><h2>About ${esc(label)}</h2>
+      ${hero ? `<div class="wk-hero">${photoFig(hero, pics.indexOf(hero), 'big')}</div>` : ''}
+      <div class="wk-text">${art.lead.map(para).join('')}</div>${photoRow(leadPics, pics)}</section>` : ''}
+    ${hist.length ? `<section class="wk" id="wk-history"><h2>History of ${esc(label)}</h2>${hist.length > 3 ? `<nav class="wk-toc">${hist.filter(h => h.level <= 3).map(h => `<a href="#" data-h="${hist.indexOf(h)}">${esc(h.title)}</a>`).join('')}</nav>` : ''}
+      <div class="wk-text">${histHTML}</div>${photoRow(histLeft, pics)}${credit}</section>` : art?.lead.length ? credit : ''}
+    <div id="wk-more"></div>`;
+  el.onclick = e => { const t = e.target.closest('[data-h]'); if (t) { e.preventDefault(); document.getElementById('wkh' + t.dataset.h)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
+  // photos for the fact sections are placed as those render; whatever is left shows after a short wait
+  placeFactPhotos($('#ibody'));
+  setTimeout(() => {
+    if (!live()) return;
+    placeFactPhotos($('#ibody'));
+    const left = take(() => true, 12);
+    const more = el.querySelector('#wk-more');
+    if (more && left.length) more.innerHTML = `<section class="wk" id="wk-photos"><h2>More photos of ${esc(label)}</h2><div class="wk-gal">${left.map(p => photoFig(p, pics.indexOf(p))).join('')}</div></section>`;
+  }, 2500);
 }
 // Short Wikipedia explanation for one fact ("Military and security forces" + "France").
 const wikiQueue = []; let wikiActive = 0;
@@ -308,33 +390,7 @@ function factLead(place, label, value) {
   const verb = /s$/i.test(l) && !/ss$|ous$|is$/i.test(l) ? 'are' : 'is';
   return `<p class="ifact-lead">In <b>${esc(place)}</b>, the ${esc(lc)} ${verb} ${esc(first.replace(/;\s*/g, ', ').replace(/[.]$/, ''))}.</p>`;
 }
-// Renders photos + an overview + the full history for a place into el.
-async function wikiBlock(el, { query, exact, label }, live) {
-  if (!el) return;
-  el.innerHTML = `<section class="wk"><h2>Photos</h2><div class="wk-gal"><div class="wk-ph sk"></div><div class="wk-ph sk"></div><div class="wk-ph sk"></div><div class="wk-ph sk"></div></div></section>`;
-  let title;
-  try { title = await wikiTitle(query, exact); } catch { title = null; }
-  if (!live()) return;
-  if (!title) { el.innerHTML = ''; return; }
-  const [art, pics] = await Promise.all([wikiArticle(title).catch(() => null), wikiPhotos(title).catch(() => [])]);
-  if (!live()) return;
-  const hist = art ? wikiHistory(art) : [];
-  const para = p => `<p>${esc(p)}</p>`;
-  const link = `<a href="${WIKI}/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}" target="_blank" rel="noopener">Wikipedia</a>`;
-  const credit = `<p class="wk-credit">Text from ${link}, available under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>`;
-  el.innerHTML = `
-    ${pics.length ? `<section class="wk" id="wk-photos"><h2>Photos of ${esc(label)}</h2><div class="wk-gal">${pics.map((p, i) => `<button class="wk-ph" data-i="${i}" aria-label="${esc(p.caption || 'Photo ' + (i + 1))}"><img src="${p.src}" alt="${esc(p.caption)}" loading="lazy" decoding="async"></button>`).join('')}</div><p class="wk-credit">Photos from Wikimedia Commons. Tap a photo for its caption, author and licence.</p></section>` : ''}
-    ${art?.lead.length ? `<section class="wk" id="wk-about"><h2>About ${esc(label)}</h2><div class="wk-text">${art.lead.map(para).join('')}</div></section>` : ''}
-    ${hist.length ? `<section class="wk" id="wk-history"><h2>History of ${esc(label)}</h2>${hist.length > 3 ? `<nav class="wk-toc">${hist.filter(h => h.level <= 3).map((h, i) => `<a href="#" data-h="${hist.indexOf(h)}">${esc(h.title)}</a>`).join('')}</nav>` : ''}
-      <div class="wk-text">${hist.map((h, i) => `${h.level > 2 || i ? `<h${Math.min(h.level + 1, 5)} id="wkh${i}">${esc(h.title)}</h${Math.min(h.level + 1, 5)}>` : `<span id="wkh${i}"></span>`}${h.paras.map(para).join('')}`).join('')}</div>${credit}</section>` : art?.lead.length ? credit : ''}`;
-  el.onclick = e => {
-    const t = e.target.closest('[data-h]'); if (t) { e.preventDefault(); document.getElementById('wkh' + t.dataset.h)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-    const b = e.target.closest('.wk-ph[data-i]'); if (!b) return;
-    let i = +b.dataset.i;
-    const show = () => { const p = pics[i]; return `<figure class="wk-lb"><img src="${p.big}" alt="${esc(p.caption)}"><figcaption>${esc(p.caption || label)}<br><a href="${p.file}" target="_blank" rel="noopener">Photo source, author and licence</a></figcaption><div class="row" style="justify-content:space-between;margin-top:12px"><button class="btn" data-nav="-1">← Previous</button><span class="mute small">${i + 1} / ${pics.length}</span><button class="btn" data-nav="1">Next →</button></div></figure>`; };
-    modal(show(), () => { const box = $('#modalc'); box.classList.add('wide'); box.onclick = ev => { const n = ev.target.closest('[data-nav]'); if (!n) return; i = (i + +n.dataset.nav + pics.length) % pics.length; box.querySelector('.wk-lb').outerHTML = show(); }; });
-  };
-}
+
 function askBox() { /* removed: no AI on the site */ }
 function aiGuide() { /* removed: no AI on the site */ }
 
@@ -468,7 +524,7 @@ async function viewCountry(code, live) {
     ${factBox('Highest point', esc(c.hi || '—'))}${factBox('Lowest point', esc(c.lo || '—'))}${factBox('People are called', esc(c.dem || '—'))}
     ${factBox('Landlocked', c.land ? 'Yes' : 'No')}${factBox('Calling code', esc(c.call || '—'))}${factBox('Internet domain', esc(c.tld || '—'))}
   </div>
-  <nav class="pjump" id="pjump"><a href="#" data-j="wk-photos">Photos</a><a href="#" data-j="wk-history">History</a><a href="#" data-j="pinfo">All facts</a><a href="#" data-j="pdiv">States &amp; regions</a><a href="#" data-j="pcity">Cities</a></nav>
+  <nav class="pjump" id="pjump"><a href="#" data-j="wk-about">Overview</a><a href="#" data-j="wk-history">History</a><a href="#" data-j="pinfo">All facts</a><a href="#" data-j="pdiv">States &amp; regions</a><a href="#" data-j="pcity">Cities</a></nav>
   <div id="pwiki"></div>
   <section id="pinfo" class="wk"><h2>All facts about ${esc(c.name)}</h2><div id="pinfob"><div class="card row"><span class="spin"></span> Loading…</div></div></section>
   <div id="pmore"></div>
@@ -485,8 +541,8 @@ async function viewCountry(code, live) {
   const T = [];
   if (d.states.length) T.push([`States & regions (${d.states.length})`, el => { el.innerHTML = `<p class="mute">First-level divisions of ${esc(c.name)} (states, provinces, regions, counties…). Open one for a deep guide.</p><div class="list">${d.states.map((s, i) => `<a href="#state-${c.cc.toLowerCase()}-${i}"><span>${esc(s[0])}</span><small>${esc(s[1])}</small></a>`).join('')}</div>`; }]);
   if (d.cities.length) T.push([`Cities (${d.cities.length})`, el => { el.innerHTML = `<p class="mute">Cities and towns with 15,000+ people, biggest first. For smaller towns, use search.</p><div class="list">${d.cities.slice(0, 400).map((s, i) => `<a href="#city-${c.cc.toLowerCase()}-${i}"><span>${esc(s[0])}</span><small>${fmt(s[1])}</small></a>`).join('')}</div>${d.cities.length > 400 ? `<p class="mute small">Showing the 400 largest. Search to find any of the others.</p>` : ''}`; }]);
-  if (c.borders.length) T.push([`Neighbours (${c.borders.length})`, el => el.innerHTML = `<div class="cgrid">${c.borders.map(b => D.c3[b]).filter(Boolean).map(x => `<a class="ccard" href="#country-${x.cc.toLowerCase()}">${flag(x.cc)}<div><b>${esc(x.name)}</b><small>${esc(x.cap[0] || '')}</small></div></a>`).join('')}</div>`]);
-  const ids = { 'States': 'pdiv', 'Cities': 'pcity', 'Neighbours': 'pnb' };
+  if (c.borders.length) T.push([`Neighbors (${c.borders.length})`, el => el.innerHTML = `<div class="cgrid">${c.borders.map(b => D.c3[b]).filter(Boolean).map(x => `<a class="ccard" href="#country-${x.cc.toLowerCase()}">${flag(x.cc)}<div><b>${esc(x.name)}</b><small>${esc(x.cap[0] || '')}</small></div></a>`).join('')}</div>`]);
+  const ids = { 'States': 'pdiv', 'Cities': 'pcity', 'Neighbors': 'pnb' };
   $('#pmore').innerHTML = T.map(([n], i) => `<section class="wk" id="${ids[n.split(' ')[0]] || 'pm' + i}"><h2>${esc(n)}</h2><div class="pm-body"></div></section>`).join('');
   T.forEach(([, fn], i) => fn($$('#pmore .pm-body')[i]));
   if (!d.states.length) $('#pjump [data-j=pdiv]')?.remove();
@@ -519,7 +575,7 @@ async function viewState(code, i, live) {
   const s = D.deep[c.cc]?.states[+i]; if (!s) return go('country-' + code);
   const ll = s[2] || s[3] ? [s[2], s[3]] : null;
   placeShell({ crumbs: `<a href="#explore">Explore</a> › <a href="#country-${code}">${esc(c.name)}</a> › States &amp; regions`, title: s[0], sub: `First-level division of ${c.name}`, cc: c.cc, ll,
-    facts: factBox('Country', `<a href="#country-${code}">${esc(c.name)}</a>`) + factBox('Code', esc(c.cc + '-' + s[1])) + (ll ? factBox('Centre', `${ll[0].toFixed(2)}°, ${ll[1].toFixed(2)}°`) : '') + factBox('Continent', esc(c.cont)),
+    facts: factBox('Country', `<a href="#country-${code}">${esc(c.name)}</a>`) + factBox('Code', esc(c.cc + '-' + s[1])) + (ll ? factBox('Center', `${ll[0].toFixed(2)}°, ${ll[1].toFixed(2)}°`) : '') + factBox('Continent', esc(c.cont)),
     kind: 'state, province or region', aiName: s[0], aiCtx: c.name, nearLL: ll, live, zoomK: 1.8, nearKm: 450 });
 }
 async function viewCity(code, i, live) {
@@ -562,7 +618,7 @@ const KINDS = [
   ['cur', 'Currency', 'What money does Japan use?'],
   ['lang', 'Languages', 'What is spoken in Brazil?'],
   ['hi', 'Highest point', 'Highest mountain of Nepal?'],
-  ['border', 'Neighbours', 'Who borders Switzerland?']
+  ['border', 'Neighbors', 'Who borders Switzerland?']
 ];
 const RKINDS = [
   ['rloc', 'Where is it?', 'Name the region marked on the map'],
@@ -591,7 +647,7 @@ function genCards(ccs, kinds, regs = []) {
       if (k === 'cur' && c.cur.length) out.push({ id: 'cur:' + cc, kind: k, cc, q: `What currency is used in ${n}?`, a: c.cur.join(', '), alts: c.cur.map(stripParen), fr: { t: 'text', lab: 'Currency' } });
       if (k === 'lang' && c.lang.length) out.push({ id: 'lang:' + cc, kind: k, cc, q: `What language(s) are spoken in ${n}?`, a: c.lang.join(', '), alts: c.lang, multi: true, fr: { t: 'text', lab: 'Languages' } });
       if (k === 'hi' && c.hi) { const h = c.hi.replace(/\s*-?[\d,.]+\s*m.*$/, '').replace(/\s*\(.*\)$/, ''); out.push({ id: 'hi:' + cc, kind: k, cc, q: `What is the highest point in ${n}?`, a: h, alts: [h], fr: { t: 'text', lab: 'Highest point' } }); }
-      if (k === 'border' && c.borders.length) { const b = c.borders.map(x => D.c3[x]?.name).filter(Boolean); out.push({ id: 'bor:' + cc, kind: k, cc, q: `Which countries border ${n}?`, a: b.join(', '), alts: b, multi: true, fr: { t: 'text', lab: 'Neighbours' } }); }
+      if (k === 'border' && c.borders.length) { const b = c.borders.map(x => D.c3[x]?.name).filter(Boolean); out.push({ id: 'bor:' + cc, kind: k, cc, q: `Which countries border ${n}?`, a: b.join(', '), alts: b, multi: true, fr: { t: 'text', lab: 'Neighbors' } }); }
       if (k === 'state' && D.deep[cc]) D.deep[cc].states.slice(0, 60).forEach(s => out.push({ id: 'st:' + cc + ':' + s[1], kind: 'rcountry', cc, q: `${s[0]} is a state/region of which country?`, a: n, alts: cn, fr: { t: 'text', lab: 'State / region' } }));
     }
   }
@@ -810,7 +866,7 @@ function learnCard(el, s, live) {
   const bits = [['Where it is', first(get('Overview', 'Location'))], ['The land', first(get('Physical geography', 'Terrain'))], ['Climate', first(get('Physical geography', 'Climate'))], ['A bit of history', (get('Overview', 'History & background').match(/^.{0,420}[.!?]/s) || [''])[0]]].filter(b => b[1]);
   el.innerHTML = `<div class="learn"><div class="lc"><div class="lh">${flag(c.cc, 110, 82)}<div><h2>${esc(c.name)}</h2><div class="mute">${esc(c.sub)} · ${esc(c.cont)}</div></div></div>
   <div class="lb"><div class="fig" id="lmap" style="min-height:220px;border-radius:12px;overflow:hidden"></div>
-  <div class="kv">${factBox('Capital', esc(c.cap.join(', ') || '—'))}${factBox('Population', fmt(c.pop))}${factBox('Languages', esc(c.lang.slice(0, 3).join(', ') || '—'))}${factBox('Currency', esc(c.cur[0] || '—'))}${factBox('Highest point', esc((c.hi || '—').replace(/\s*\(.*\)$/, '')))}${factBox('Neighbours', esc(c.borders.length ? c.borders.map(b => D.c3[b]?.name).filter(Boolean).slice(0, 5).join(', ') : 'None (island or coast)'))}</div>
+  <div class="kv">${factBox('Capital', esc(c.cap.join(', ') || '—'))}${factBox('Population', fmt(c.pop))}${factBox('Languages', esc(c.lang.slice(0, 3).join(', ') || '—'))}${factBox('Currency', esc(c.cur[0] || '—'))}${factBox('Highest point', esc((c.hi || '—').replace(/\s*\(.*\)$/, '')))}${factBox('Neighbors', esc(c.borders.length ? c.borders.map(b => D.c3[b]?.name).filter(Boolean).slice(0, 5).join(', ') : 'None (island or coast)'))}</div>
   ${bits.map(b => `<div><h3 style="font-size:16px;margin-bottom:2px">${esc(b[0])}</h3><div class="md">${md(b[1])}</div></div>`).join('')}
   <a href="#country-${c.cc.toLowerCase()}">Open the full guide to ${esc(c.name)} →</a></div></div>
   <div class="row" style="justify-content:space-between;margin-top:16px"><button class="btn" id="prev" ${s.i ? '' : 'disabled'}>← Previous</button><button class="btn pri" id="next">${s.i + 1 < s.cards.length ? 'Next →' : 'Finish'}</button></div>
@@ -940,7 +996,7 @@ function sessionEnd(s) {
   const n = s.cards.length, secs = Math.round((Date.now() - s.t0) / 1000);
   const pct = s.mode === 'game' ? Math.round(s.right / n * 100) : 100;
   const msg = s.mode === 'learn' ? `You went through ${n} place${n === 1 ? '' : 's'}.` : s.mode === 'game' ? `${s.right} / ${n} correct · best streak ${s.best} · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : `${n} cards reviewed`;
-  app.innerHTML = `<div class="sess result"><div class="card"><div class="big">${s.mode === 'game' ? pct + '%' : '<svg class="ic bigic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>'}</div><h2>${s.mode === 'game' ? (pct >= 90 ? 'Brilliant!' : pct >= 70 ? 'Great work!' : pct >= 50 ? 'Good effort!' : 'Keep practising!') : 'Session complete'}</h2><p class="mute" style="font-size:18px">${esc(msg)}</p>
+  app.innerHTML = `<div class="sess result"><div class="card"><div class="big">${s.mode === 'game' ? pct + '%' : '<svg class="ic bigic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>'}</div><h2>${s.mode === 'game' ? (pct >= 90 ? 'Brilliant!' : pct >= 70 ? 'Great work!' : pct >= 50 ? 'Good effort!' : 'Keep practicing!') : 'Session complete'}</h2><p class="mute" style="font-size:18px">${esc(msg)}</p>
   ${s.missed.length ? `<h3 style="margin:18px 0 8px">To review</h3><div class="list" style="text-align:left">${s.missed.map(c => `<a href="${c.cc ? '#country-' + c.cc.toLowerCase() : '#cards'}"><span>${esc(c.q)}</span><small>${esc(c.a)}</small></a>`).join('')}</div>` : ''}
   <div class="row" style="justify-content:center;margin-top:20px">${s.missed.length ? '<button class="btn pri" id="retry">Retry missed</button>' : ''}<button class="btn sea" id="again">Play again</button>${s.mode === 'learn' ? '<button class="btn pri" id="toquiz">Now quiz me</button>' : ''}<a class="btn" href="${s.deck ? '#deck-' + s.deck.id : '#study'}">Done</a></div></div></div>`;
   $('#again').onclick = () => startSession(s.mode, s.ccs, s.kinds, s.deck, s.mode === 'learn' ? 0 : n, { regs: s.regs, gm: s.gm, t: s.tpq });
@@ -1021,7 +1077,7 @@ async function viewLearnCountry(code, live) {
   const pool = [...new Set([...nb, ...region, ...contL])];
   const secs = [{ title: 'Map, flag and key facts', html: `<div class="row" style="gap:18px;align-items:center">${flag(c.cc, 150, 112)}<div class="facts" style="flex:1 1 300px;margin:0">${factBox('Capital', esc(c.cap.join(', ') || '—'))}${factBox('Population', fmt(c.pop))}${factBox('Area', c.area ? fmt(Math.round(c.area)) + ' km²' : '—')}${factBox('Region', esc(c.cont + ' · ' + c.sub))}${factBox('Languages', esc(c.lang.join(', ') || '—'))}${factBox('Currency', esc(c.cur.join(', ') || '—'))}</div></div>`, qs: () => buildChecks([c], pool, 'overview flag', 6) }];
   for (const [t, items] of info) secs.push({ title: t, html: items.slice(0, 8).map(([l, x]) => `<div class="item"><h3>${md(l)}</h3><div class="md">${paras(x.length > 1400 ? x.slice(0, 1200).replace(/\s\S*$/, '') + '…' : x)}</div></div>`).join('') + (items.length > 8 ? `<p class="mute small">${items.length - 8} more facts on the <a href="#info-${code}">full information page</a>.</p>` : ''), qs: () => buildChecks([c], pool, t, 6) });
-  secs.push({ title: 'Neighbours', html: nb.length ? `<p>${esc(c.name)} shares a land border with ${nb.length} countr${nb.length === 1 ? 'y' : 'ies'}.</p><div class="list">${nb.map(x => `<a href="#country-${x.cc.toLowerCase()}">${flag(x.cc, 32, 24)}<span>${esc(x.name)}</span><small>${esc(x.cap[0] || '')}</small></a>`).join('')}</div>` : `<p>${esc(c.name)} has no land borders: it is surrounded by water. Its closest neighbours in ${esc(c.sub)} are listed in the next section.</p>`, qs: () => buildChecks(nb.length ? nb : region.slice(0, 4), pool, 'neighbours', 6) });
+  secs.push({ title: 'Neighbors', html: nb.length ? `<p>${esc(c.name)} shares a land border with ${nb.length} countr${nb.length === 1 ? 'y' : 'ies'}.</p><div class="list">${nb.map(x => `<a href="#country-${x.cc.toLowerCase()}">${flag(x.cc, 32, 24)}<span>${esc(x.name)}</span><small>${esc(x.cap[0] || '')}</small></a>`).join('')}</div>` : `<p>${esc(c.name)} has no land borders: it is surrounded by water. Its closest neighbors in ${esc(c.sub)} are listed in the next section.</p>`, qs: () => buildChecks(nb.length ? nb : region.slice(0, 4), pool, 'neighbors', 6) });
   const addRegion = () => secs.push({ title: `The region: ${c.sub}`, html: `<p>${esc(c.name)} is one of ${region.length + 1} countries and territories in ${esc(c.sub)}.</p><div class="list">${region.slice(0, 30).map(x => `<a href="#country-${x.cc.toLowerCase()}">${flag(x.cc, 32, 24)}<span>${esc(x.name)}</span><small>${esc(x.cap[0] || '')}</small></a>`).join('')}</div>`, qs: () => buildChecks(pick(region, 4), pool, 'region', 6) });
   const addCont = () => secs.push({ title: `The continent: ${c.cont}`, html: `<p>${md(cont.intro)}</p><div class="facts">${Object.entries(cont.stats).slice(0, 6).map(([k, v]) => factBox(k, esc(v))).join('')}</div><p><a href="#learnc-${cont.id}">Learn all of ${esc(cont.name)} in sections →</a></p>`, qs: () => buildChecks(pick(contL, 4), contL, 'continent', 7) });
   addRegion(); addCont();
@@ -1038,7 +1094,7 @@ function viewCheck(live) {
     app.innerHTML = `<div class="ck-wrap">${backLink}
       <div class="ck-card ck-setup"><small class="mute">Section ${C.i + 1} check · ${esc(C.place)}</small><h1>${esc(C.title)}</h1><p class="mute">${qs.length} questions · up to ${qs.length * 10 + 30} XP</p>
         <h3>Answer by</h3><div class="ck-seg" data-o="style"><button class="ck-pill ${opt.style === 'mc' ? 'on' : ''}" data-v="mc">Multiple choice</button><button class="ck-pill ${opt.style === 'type' ? 'on' : ''}" data-v="type">Type in</button></div>
-        <h3>Timing</h3><div class="ck-seg" data-o="timed"><button class="ck-pill ${!opt.timed ? 'on' : ''}" data-v="0">Untimed</button><button class="ck-pill ${opt.timed ? 'on' : ''}" data-v="1">Timed · 20 s each</button></div>
+        <h3>Timing</h3><div class="ck-seg" data-o="timed"><button class="ck-pill ${!opt.timed ? 'on' : ''}" data-v="0">No timer</button><button class="ck-pill ${opt.timed ? 'on' : ''}" data-v="1">Timed · 20 s each</button></div>
         <button class="btn pri ck-go" id="ckStart">Start</button></div></div>`;
     $$('.ck-seg').forEach(g => g.onclick = e => { const b = e.target.closest('.ck-pill'); if (!b) return; $$('.ck-pill', g).forEach(x => x.classList.toggle('on', x === b)); if (g.dataset.o === 'style') opt.style = b.dataset.v; else opt.timed = b.dataset.v === '1'; store.set('chkopt', opt); });
     $('#ckStart').onclick = () => run();
@@ -1076,7 +1132,7 @@ function viewCheck(live) {
       const all = secStore(), mine = all[C.key] || {}, first = mine[C.i] == null; mine[C.i] = Math.max(mine[C.i] ?? 0, right); all[C.key] = mine; store.set('sec', all);
       const xp = first ? right * 10 + 20 + (right === qs.length ? 10 : 0) : 0;
       if (xp) addXP(xp, `Section ${C.i + 1} complete`);
-      app.innerHTML = `<div class="ck-wrap">${backLink}<div class="ck-card ck-done"><div class="ck-score">${right}<small>/${qs.length}</small></div><h2>${right === qs.length ? 'Perfect score' : right >= qs.length * .7 ? 'Nice work' : 'Keep practising'}</h2>
+      app.innerHTML = `<div class="ck-wrap">${backLink}<div class="ck-card ck-done"><div class="ck-score">${right}<small>/${qs.length}</small></div><h2>${right === qs.length ? 'Perfect score' : right >= qs.length * .7 ? 'Nice work' : 'Keep practicing'}</h2>
         <p class="mute">${xp ? `+${xp} XP earned` : 'XP for this section was already earned'}</p>
         <div class="row" style="justify-content:center;gap:10px;margin-top:18px"><button class="btn" id="ckAgain">Try again</button><a class="btn pri" href="#${C.back}">Back to the lesson</a></div></div></div>`;
       $('#ckAgain').onclick = () => setup();
@@ -1103,7 +1159,7 @@ function buildItems() { ITEMS = (() => {
   const out = [];
   const add = (type, sub, id, name, rar, extra = {}) => out.push({ id: type + ':' + id, type, sub, name, rar, ...extra });
   // explorer and geographer cards: [id, name, known for, glyph, rarity, hue]
-  [['battuta', 'Ibn Battuta', 'Travelled 117,000 km', 'IB', 'epic', 30], ['zhenghe', 'Zheng He', 'Treasure voyages', 'ZH', 'epic', 0], ['polo', 'Marco Polo', 'Silk Road travels', 'MP', 'rare', 40], ['magellan', 'Ferdinand Magellan', 'First circumnavigation', 'FM', 'legendary', 210], ['amundsen', 'Roald Amundsen', 'First to the South Pole', 'RA', 'epic', 195],
+  [['battuta', 'Ibn Battuta', 'Traveled 117,000 km', 'IB', 'epic', 30], ['zhenghe', 'Zheng He', 'Treasure voyages', 'ZH', 'epic', 0], ['polo', 'Marco Polo', 'Silk Road travels', 'MP', 'rare', 40], ['magellan', 'Ferdinand Magellan', 'First circumnavigation', 'FM', 'legendary', 210], ['amundsen', 'Roald Amundsen', 'First to the South Pole', 'RA', 'epic', 195],
    ['tenzing', 'Tenzing Norgay', 'First up Everest', 'TN', 'legendary', 250], ['hillary', 'Edmund Hillary', 'First up Everest', 'EH', 'rare', 230], ['cook', 'James Cook', 'Mapped the Pacific', 'JC', 'rare', 205], ['humboldt', 'Alexander von Humboldt', 'Father of geography', 'AH', 'epic', 140], ['mercator', 'Gerardus Mercator', 'The Mercator map', 'GM', 'uncommon', 60],
    ['eratosthenes', 'Eratosthenes', "Measured Earth's size", 'Er', 'rare', 45], ['ptolemy', 'Ptolemy', 'Geographia', 'Pt', 'common', 35], ['sacagawea', 'Sacagawea', 'Guide across America', 'Sa', 'uncommon', 15], ['henson', 'Matthew Henson', 'Arctic explorer', 'MH', 'uncommon', 185], ['shackleton', 'Ernest Shackleton', 'Endurance expedition', 'ES', 'rare', 215],
    ['bell', 'Gertrude Bell', 'Mapped the Middle East', 'GB', 'uncommon', 330], ['tasman', 'Abel Tasman', 'Reached New Zealand', 'AT', 'common', 170], ['erikson', 'Leif Erikson', 'Reached North America', 'LE', 'common', 100], ['cousteau', 'Jacques Cousteau', 'Explored the oceans', 'JC', 'rare', 190], ['tereshkova', 'Valentina Tereshkova', 'First woman in space', 'VT', 'epic', 270]]
@@ -1120,7 +1176,7 @@ function buildItems() { ITEMS = (() => {
   [['copper', 'Copper frame', 'common', 'linear-gradient(135deg,#b45309,#f59e0b,#92400e)'], ['silver', 'Silver frame', 'uncommon', 'linear-gradient(135deg,#94a3b8,#f1f5f9,#64748b)'], ['gold', 'Gold frame', 'rare', 'linear-gradient(135deg,#ca8a04,#fde047,#a16207)'], ['neon', 'Neon frame', 'rare', 'linear-gradient(135deg,#22d3ee,#a855f7)'],
    ['plasma', 'Plasma frame', 'epic', 'conic-gradient(#f43f5e,#a855f7,#3b82f6,#22d3ee,#f43f5e)'], ['aurora', 'Aurora frame', 'epic', 'linear-gradient(135deg,#34d399,#22d3ee,#818cf8)'], ['prism', 'Prism frame', 'legendary', 'conic-gradient(#ef4444,#f59e0b,#eab308,#22c55e,#3b82f6,#a855f7,#ef4444)'], ['mint', 'Mint frame', 'common', 'linear-gradient(135deg,#6ee7b7,#10b981)']]
     .forEach(([id, name, r, bg]) => add('frame', 'Frame', id, name, r, { bg }));
-  // accent colours
+  // accent colors
   [['ocean', 'Ocean accent', 'common', '#0284c7', '#0d9488'], ['grape', 'Grape accent', 'uncommon', '#7c3aed', '#c026d3'], ['ember', 'Ember accent', 'uncommon', '#ea580c', '#dc2626'], ['forest', 'Forest accent', 'common', '#15803d', '#0d9488'], ['rose', 'Rose accent', 'rare', '#e11d48', '#f97316'], ['midnight', 'Midnight accent', 'epic', '#1e3a8a', '#7c3aed'], ['sunburst', 'Sunburst accent', 'legendary', '#d97706', '#db2777']]
     .forEach(([id, name, r, a, b]) => add('accent', 'Accent', id, name, r, { a, b }));
   // titles
@@ -1141,7 +1197,7 @@ function cardArt(it, cls = '') {
 function itemArt(it) {
   if (it.type === 'card') return `<div class="tcardx r-${it.rar}" style="--h:${it.hue}">${cardArt(it)}<span class="tcx-sub">${esc(it.sub)}</span><b>${esc(it.name)}</b><small>${esc(it.label)}</small></div>`;
   if (it.type === 'frame') return `<div class="tcardx r-${it.rar}"><div class="fprev" style="--fbg:${it.bg}">${cardArt(IID[eqd().pfp])}</div><span class="tcx-sub">Avatar frame</span><b>${esc(it.name)}</b></div>`;
-  if (it.type === 'accent') return `<div class="tcardx r-${it.rar}"><div class="aprev" style="background:linear-gradient(135deg,${it.a},${it.b})"></div><span class="tcx-sub">Accent colour</span><b>${esc(it.name)}</b></div>`;
+  if (it.type === 'accent') return `<div class="tcardx r-${it.rar}"><div class="aprev" style="background:linear-gradient(135deg,${it.a},${it.b})"></div><span class="tcx-sub">Accent color</span><b>${esc(it.name)}</b></div>`;
   return `<div class="tcardx r-${it.rar}"><div class="tprev">${esc(it.name)}</div><span class="tcx-sub">Title</span><b>${esc(it.name)}</b></div>`;
 }
 function avatar(size = 36) {
@@ -1243,7 +1299,7 @@ const PRESETS = (() => {
   const sov = c => c.ind || c.un;
   const pick = f => () => D.list.filter(c => sov(c) && f(c)).map(c => c.cc);
   const all = pick(() => true);
-  const KN = { cap: 'capitals', capr: 'capital → country', flag: 'flags', map: 'map', cur: 'currencies', lang: 'languages', hi: 'highest points', region: 'world regions', border: 'neighbours' };
+  const KN = { cap: 'capitals', capr: 'capital → country', flag: 'flags', map: 'map', cur: 'currencies', lang: 'languages', hi: 'highest points', region: 'world regions', border: 'neighbors' };
   // World
   P('w-cap', 'world', 'World capitals', 'The capital city of every country.', all, ['cap']);
   P('w-capr', 'world', 'Capitals to countries', 'Given a capital, name its country.', all, ['capr']);
@@ -1253,7 +1309,7 @@ const PRESETS = (() => {
   P('w-lang', 'world', 'World languages', 'The main languages of every country.', all, ['lang']);
   P('w-hi', 'world', 'Highest points of the world', 'The tallest mountain in every country.', all, ['hi']);
   P('w-reg', 'world', 'World regions', 'Which part of the world each country is in.', all, ['region']);
-  P('w-bor', 'world', 'Neighbours of the world', 'Which countries share a land border.', all, ['border']);
+  P('w-bor', 'world', 'Neighbors of the world', 'Which countries share a land border.', all, ['border']);
   P('w-ess', 'world', 'World essentials', 'Capitals, flags and map locations for every country.', all, ['cap', 'flag', 'map']);
   // Continents: 6 continents × 7 decks
   for (const ct of ['Africa', 'Asia', 'Europe', 'North America', 'South America', 'Oceania']) {
@@ -1449,6 +1505,7 @@ async function infoBlock(el, c, live) {
     }).join('') || `<div class="card empty">No facts match “${esc(q)}”.</div>`;
     $('#icount').textContent = qq ? `${n} matching fact${n === 1 ? '' : 's'}` : `${n} facts`;
     io?.disconnect(); io = explainFacts($('#ibody'), c.name, live);
+    placeFactPhotos($('#ibody'));
   };
   let io; render('');
   let tm; $('#isrch').oninput = e => { clearTimeout(tm); tm = setTimeout(() => render(e.target.value), 150); };
@@ -1512,17 +1569,17 @@ function cardModal(front, back) {
     ['steel', 'Steel blue & violet', ['linear-gradient(90deg,#4682b4,#8a2be2)', '#d6e2f0', 'linear-gradient(90deg,#4682b4,#8a2be2)', '#e5d6fa'], ['#4682b4', '#8a2be2', '#d6e2f0']],
     ['metal', 'Metallic blue', ['linear-gradient(90deg,#14283d,#2f5d8a 60%,#8fb0cf)', 'linear-gradient(180deg,#d9e3ee,#b9c9db)', 'linear-gradient(135deg,#1e3d5c,#5b86b0 55%,#b7cbe0)', '#dfe8f1'], ['#1e3d5c', '#5b86b0', '#b7cbe0']],
     ['earthy', 'Earthy & serene', ['#5b6770', '#e9dcc3', 'linear-gradient(90deg,#4f7942,#5fa8d3)', '#d9c8a6'], ['#e9dcc3', '#5b6770', '#5fa8d3', '#4f7942']],
-    ['custom', 'My custom colours', null, null]
+    ['custom', 'My custom colors', null, null]
   ];
   const setPal = k => { const r = document.documentElement; if (k === 'green') delete r.dataset.pal; else r.dataset.pal = k; store.set('pal', k); applyCustom(k === 'custom' ? custom() : null); };
   const openSettings = () => {
     const cur = store.get('pal', 'green');
-    modal(`<h2>Settings</h2><h3 style="margin:16px 0 0;font-size:16px">Colour theme</h3><p class="mute small" style="margin:4px 0 0">Changes the colours everywhere on the site. Saved in this browser.</p>
-      <div class="themes" role="radiogroup" aria-label="Colour theme">${THEMES.map(([k, n, p, sw]) => { if (!p) { const c = custom(); p = [c.bar, c.bg1, c.accent, c.bg2]; sw = [c.text1, c.text2, c.bg1, c.accent]; } return `<button class="th ${k === cur ? 'on' : ''}" data-th="${k}" role="radio" aria-checked="${k === cur}"><div class="th-prev" style="background:${p[1]}"><div class="th-bar" style="background:${p[0]}"></div><div class="th-btn" style="background:${p[2]}"></div><div class="th-tile" style="background:${p[3]}"></div></div><div class="th-sw">${sw.map(c => `<i style="background:${c}"></i>`).join('')}</div><b>${esc(n)}</b></button>`; }).join('')}</div>
-      <h3 style="margin:18px 0 0;font-size:16px">Custom colours</h3><p class="mute small" style="margin:4px 0 10px">Pick your own. Changes show straight away and switch you to your custom theme.</p>
+    modal(`<h2>Settings</h2><h3 style="margin:16px 0 0;font-size:16px">Color theme</h3><p class="mute small" style="margin:4px 0 0">Changes the colors everywhere on the site. Saved in this browser.</p>
+      <div class="themes" role="radiogroup" aria-label="Color theme">${THEMES.map(([k, n, p, sw]) => { if (!p) { const c = custom(); p = [c.bar, c.bg1, c.accent, c.bg2]; sw = [c.text1, c.text2, c.bg1, c.accent]; } return `<button class="th ${k === cur ? 'on' : ''}" data-th="${k}" role="radio" aria-checked="${k === cur}"><div class="th-prev" style="background:${p[1]}"><div class="th-bar" style="background:${p[0]}"></div><div class="th-btn" style="background:${p[2]}"></div><div class="th-tile" style="background:${p[3]}"></div></div><div class="th-sw">${sw.map(c => `<i style="background:${c}"></i>`).join('')}</div><b>${esc(n)}</b></button>`; }).join('')}</div>
+      <h3 style="margin:18px 0 0;font-size:16px">Custom colors</h3><p class="mute small" style="margin:4px 0 10px">Pick your own. Changes show straight away and switch you to your custom theme.</p>
       <div class="cpick">${CSLOTS.map(([k, n, d]) => `<label class="cp"><input type="color" data-ck="${k}" value="${esc(custom()[k])}"><span><b>${esc(n)}</b><small class="mute">${esc(d)}</small></span></label>`).join('')}</div>
-      <div class="row" style="margin:8px 0 4px"><button class="btn sm" id="cpUse">Use my custom colours</button><button class="btn sm" id="cpReset">Start from current theme</button></div>
-      <div class="setrow"><div><b>Dark mode</b><div class="mute small">Dark backgrounds, same theme colours.</div></div><button class="btn sm" id="setDark">${document.documentElement.dataset.mode === 'dark' ? 'Turn off' : 'Turn on'}</button></div>
+      <div class="row" style="margin:8px 0 4px"><button class="btn sm" id="cpUse">Use my custom colors</button><button class="btn sm" id="cpReset">Start from current theme</button></div>
+      <div class="setrow"><div><b>Dark mode</b><div class="mute small">Dark backgrounds, same theme colors.</div></div><button class="btn sm" id="setDark">${document.documentElement.dataset.mode === 'dark' ? 'Turn off' : 'Turn on'}</button></div>
       <div class="row" style="justify-content:flex-end"><button class="btn pri" data-close>Done</button></div>`, close => {
       $$('#modalc [data-th]').forEach(b => b.onclick = () => { setPal(b.dataset.th); $$('#modalc [data-th]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); route(); });
       const markOn = k => $$('#modalc [data-th]').forEach(x => { x.classList.toggle('on', x.dataset.th === k); x.setAttribute('aria-checked', x.dataset.th === k); });
