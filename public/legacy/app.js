@@ -133,7 +133,7 @@ const S = { session: null, free: null, ask: [] };
 const routes = [
   [/^home$/, viewHome], [/^explore$/, viewExplore], [/^continent-([a-z-]+)$/, viewContinent], [/^country-([a-z]{2})$/, viewCountry],
   [/^state-([a-z]{2})-(\d+)$/, viewState], [/^city-([a-z]{2})-(\d+)$/, viewCity], [/^oceans$/, viewOceans], [/^ocean-([a-z]+)$/, viewOcean],
-  [/^info-([a-z]{2})$/, viewInfo], [/^study$/, viewStudy], [/^session$/, viewSession], [/^cards$/, viewCards], [/^deck-([a-z0-9]+)$/, viewDeck], [/^learn-([a-z]{2})$/, viewLearnCountry], [/^learnc-([a-z-]+)$/, viewLearnCont], [/^locker$/, viewLocker]
+  [/^info-([a-z]{2})$/, viewInfo], [/^study$/, viewStudy], [/^session$/, viewSession], [/^cards$/, viewCards], [/^deck-([a-z0-9]+)$/, viewDeck], [/^learn-([a-z]{2})$/, viewLearnCountry], [/^learnc-([a-z-]+)$/, viewLearnCont], [/^locker$/, viewLocker], [/^check$/, viewCheck]
 ];
 let navTok = 0;
 function route() {
@@ -993,7 +993,8 @@ function secHTML(i, s, qs, done) {
     <div class="lsec-h"><span class="lsec-n">${done != null ? CKI : i + 1}</span><div><small>Section ${i + 1}</small><h2>${esc(s.title)}</h2></div></div>
     <div class="lsec-b">${s.html}</div>
     <div class="scheck"><div class="row" style="justify-content:space-between"><h3>Section check · ${qs.length} questions</h3><span class="mute small sc-score">${done != null ? `Best: ${done}/${qs.length} · XP earned` : `Up to ${qs.length * 10 + 30} XP`}</span></div>
-      ${qs.map((q, k) => `<div class="cq" data-k="${k}">${q.img ? `<div class="qimg">${q.img}</div>` : ''}<p>${k + 1}. ${esc(q.q)}</p><div class="opts">${q.options.map((o, j) => `<button class="opt" data-j="${j}">${esc(o)}</button>`).join('')}</div><div class="why" hidden></div></div>`).join('')}
+      <p class="mute small" style="margin:8px 0 14px">Questions open on their own page, one at a time. Pick timed or untimed, and multiple choice or type-in.</p>
+      <button class="btn pri sc-start" data-i="${i}">${done != null ? 'Retake section check' : 'Start section check'} →</button>
     </div></section>`;
 }
 const CKI = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
@@ -1005,23 +1006,10 @@ function sectionPage(key, head, secs, live) {
   secs.forEach((s, i) => {
     const qs = s.qs(); $('#secs').insertAdjacentHTML('beforeend', secHTML(i, s, qs, done()[i])); const el = $('#sec-' + i);
     $$('.lsec-b .md, .lsec-b p', el).forEach(m => m.dataset.place = s.place || PLACE);
-    let right = 0, n = 0;
-    $$('.cq', el).forEach(cq => cq.querySelector('.opts').onclick = e => {
-      const b = e.target.closest('.opt'); if (!b || cq.dataset.done) return; cq.dataset.done = 1;
-      const q = qs[+cq.dataset.k], ok = +b.dataset.j === q.answer;
-      $$('.opt', cq).forEach((x, j) => { x.disabled = true; if (j === q.answer) x.classList.add('ok'); }); if (!ok) b.classList.add('no');
-      const w = $('.why', cq); w.hidden = false; w.className = 'why ' + (ok ? 'good' : 'bad'); w.innerHTML = `<b>${ok ? 'Correct.' : 'Not quite.'}</b> ${esc(q.why)}`;
-      n++; if (ok) right++;
-      if (n === qs.length) {
-        const all = secStore(), mine = all[key] || {}, first = mine[i] == null; mine[i] = Math.max(mine[i] ?? 0, right); all[key] = mine; store.set('sec', all);
-        el.classList.add('is-done'); $('.lsec-n', el).innerHTML = CKI;
-        const xp = first ? right * 10 + 20 + (right === qs.length ? 10 : 0) : 0;
-        $('.sc-score', el).textContent = `${right}/${qs.length} correct${xp ? ` · +${xp} XP` : ' · XP already earned for this section'}`;
-        if (xp) addXP(xp, `Section ${i + 1} complete`); bar();
-      }
-    });
+    $('.sc-start', el).onclick = () => { CHECK = { key, i, title: s.title, qs, place: s.place || PLACE, back: location.hash.slice(1), total }; go('check'); };
   });
   bar(); try { linkTerms(app, PLACE); } catch {}
+  if (CHECK?.key === key) setTimeout(() => document.getElementById('sec-' + CHECK.i)?.scrollIntoView({ block: 'center' }), 60);
 }
 async function viewLearnCountry(code, live) {
   const c = D.cc[code.toUpperCase()]; if (!c) return go('explore'); PLACE = c.name;
@@ -1039,6 +1027,63 @@ async function viewLearnCountry(code, live) {
   addRegion(); addCont();
   let extra = 0; while (secs.length < SEC_MIN) { const sample = pick(pool, 3); extra++; secs.push({ title: `Practice round ${extra}: places near ${c.name}`, html: `<div class="list">${sample.map(x => `<a href="#country-${x.cc.toLowerCase()}">${flag(x.cc, 32, 24)}<span>${esc(x.name)}</span><small>${esc(x.cap[0] || '')} · ${fmt(x.pop)} people</small></a>`).join('')}</div>`, qs: () => buildChecks(sample, pool, 'any', 7) }); }
   sectionPage('c:' + c.cc, `<div class="crumbs"><a href="#explore">Explore</a> › <a href="#continent-${cont.id}">${esc(c.cont)}</a> › <a href="#country-${code}">${esc(c.name)}</a> › Learn in sections</div><div class="row info-head">${flag(c.cc, 72, 54)}<div style="flex:1 1 240px"><h1 class="page-h">Learn ${esc(c.name)}</h1><p class="mute" style="margin:0">${secs.length} sections, each with a short check. Earn XP for every section you finish.</p></div><a class="btn" href="#country-${code}">← Back to guide</a></div>`, secs, live);
+}
+/* ================= SECTION CHECK (one question at a time, separate page) ================= */
+let CHECK = null;
+function viewCheck(live) {
+  if (!CHECK) return go('home');
+  const C = CHECK, qs = C.qs, opt = store.get('chkopt', { style: 'mc', timed: false });
+  const backLink = `<a href="#${C.back}" class="ck-return">← Back to the lesson</a>`;
+  const setup = () => {
+    app.innerHTML = `<div class="ck-wrap">${backLink}
+      <div class="ck-card ck-setup"><small class="mute">Section ${C.i + 1} check · ${esc(C.place)}</small><h1>${esc(C.title)}</h1><p class="mute">${qs.length} questions · up to ${qs.length * 10 + 30} XP</p>
+        <h3>Answer by</h3><div class="ck-seg" data-o="style"><button class="ck-pill ${opt.style === 'mc' ? 'on' : ''}" data-v="mc">Multiple choice</button><button class="ck-pill ${opt.style === 'type' ? 'on' : ''}" data-v="type">Type in</button></div>
+        <h3>Timing</h3><div class="ck-seg" data-o="timed"><button class="ck-pill ${!opt.timed ? 'on' : ''}" data-v="0">Untimed</button><button class="ck-pill ${opt.timed ? 'on' : ''}" data-v="1">Timed · 20 s each</button></div>
+        <button class="btn pri ck-go" id="ckStart">Start</button></div></div>`;
+    $$('.ck-seg').forEach(g => g.onclick = e => { const b = e.target.closest('.ck-pill'); if (!b) return; $$('.ck-pill', g).forEach(x => x.classList.toggle('on', x === b)); if (g.dataset.o === 'style') opt.style = b.dataset.v; else opt.timed = b.dataset.v === '1'; store.set('chkopt', opt); });
+    $('#ckStart').onclick = () => run();
+  };
+  const lev = (a, b) => { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; };
+  const typedOk = (typed, ans) => { const t = norm(typed).replace(/[^a-z0-9]/g, ''), a = norm(ans).replace(/[^a-z0-9]/g, ''); if (!t) return false; return t === a || (a.length > 4 && lev(t, a) <= Math.max(1, Math.floor(a.length * .15))); };
+  const run = () => {
+    let k = 0, right = 0, timer = null;
+    const show = () => {
+      const q = qs[k], last = k === qs.length - 1, typeIt = opt.style === 'type' && q.options[q.answer].length <= 40;
+      app.innerHTML = `<div class="ck-wrap">${backLink}
+        <div class="ck-top"><span>Question ${k + 1} of ${qs.length}</span><span>${right} correct</span></div>
+        <div class="ck-prog"><i style="width:${k / qs.length * 100}%"></i></div>
+        ${opt.timed ? '<div class="ck-time"><i id="ckT"></i></div>' : ''}
+        <div class="ck-flip" id="ckF"><div class="ck-face ck-front">
+          ${q.img ? `<div class="qimg">${q.img}</div>` : ''}<h2 class="ck-q">${esc(q.q)}</h2>
+          ${!typeIt ? `${opt.style === 'type' ? '<p class="mute small">This answer is long, so pick it from the list.</p>' : ''}<div class="ck-opts">${q.options.map((o, j) => `<button class="ck-opt" data-j="${j}">${esc(o)}</button>`).join('')}</div>`
+            : `<form class="ck-type" id="ckForm"><input id="ckIn" autocomplete="off" placeholder="Type your answer" aria-label="Your answer"><button class="btn pri">Check</button></form><p class="mute small">Small typos are OK.</p>`}
+        </div><div class="ck-face ck-back" id="ckBack"></div></div>
+        <div class="ck-next"><button class="btn pri" id="ckNext" hidden>${last ? 'See results' : 'Next question'} →</button></div></div>`;
+      const answer = (ok, given) => {
+        clearInterval(timer); if ($('#ckF').classList.contains('flipped')) return;
+        if (ok) right++;
+        $('#ckBack').innerHTML = `<div class="ck-verdict ${ok ? 'good' : 'bad'}">${ok ? 'Correct' : given === null ? "Time's up" : 'Not quite'}</div>
+          <p class="ck-ans">Answer: <b>${esc(q.options[q.answer])}</b></p>${!ok && given ? `<p class="mute">You said: ${esc(given)}</p>` : ''}<p class="ck-why">${esc(q.why || '')}</p>`;
+        $('#ckF').classList.add('flipped', ok ? 'ok' : 'no');
+        const n = $('#ckNext'); n.hidden = false; setTimeout(() => n.focus(), 350);
+      };
+      if (!typeIt) $('.ck-opts').onclick = e => { const b = e.target.closest('.ck-opt'); if (!b) return; answer(+b.dataset.j === q.answer, q.options[+b.dataset.j]); };
+      else { $('#ckIn').focus(); $('#ckForm').onsubmit = e => { e.preventDefault(); const v = $('#ckIn').value; if (!v.trim()) return; answer(typedOk(v, q.options[q.answer]), v); }; }
+      if (opt.timed) { const T = 20000, t0 = Date.now(); timer = setInterval(() => { if (!live()) return clearInterval(timer); const f = Math.max(0, 1 - (Date.now() - t0) / T); const b = $('#ckT'); if (b) b.style.width = f * 100 + '%'; if (f <= 0) answer(false, null); }, 100); }
+      $('#ckNext').onclick = () => { const f = $('#ckF'); f.classList.add('leave'); setTimeout(() => { k++; k < qs.length ? show() : finish(); }, 260); };
+    };
+    const finish = () => {
+      const all = secStore(), mine = all[C.key] || {}, first = mine[C.i] == null; mine[C.i] = Math.max(mine[C.i] ?? 0, right); all[C.key] = mine; store.set('sec', all);
+      const xp = first ? right * 10 + 20 + (right === qs.length ? 10 : 0) : 0;
+      if (xp) addXP(xp, `Section ${C.i + 1} complete`);
+      app.innerHTML = `<div class="ck-wrap">${backLink}<div class="ck-card ck-done"><div class="ck-score">${right}<small>/${qs.length}</small></div><h2>${right === qs.length ? 'Perfect score' : right >= qs.length * .7 ? 'Nice work' : 'Keep practising'}</h2>
+        <p class="mute">${xp ? `+${xp} XP earned` : 'XP for this section was already earned'}</p>
+        <div class="row" style="justify-content:center;gap:10px;margin-top:18px"><button class="btn" id="ckAgain">Try again</button><a class="btn pri" href="#${C.back}">Back to the lesson</a></div></div></div>`;
+      $('#ckAgain').onclick = () => setup();
+    };
+    show();
+  };
+  setup();
 }
 function viewLearnCont(id, live) {
   const cont = contById[id]; if (!cont) return go('explore'); PLACE = cont.name;

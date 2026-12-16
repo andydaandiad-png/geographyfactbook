@@ -808,3 +808,48 @@ svg .ga-bar{fill:var(--sea)}
 .ifx-sk{height:54px;border-radius:6px;background:linear-gradient(90deg,var(--paper2),var(--line),var(--paper2));background-size:200% 100%;animation:ifxsk 1.2s linear infinite}
 @keyframes ifxsk{to{background-position:-200% 0}}
 :root:not([data-pal]) .top{background:var(--bg);backdrop-filter:none}
+/* Section check: its own page, one card at a time */
+.ck-wrap{max-width:680px;margin:24px auto 64px;display:flex;flex-direction:column;gap:14px}
+.ck-return{font-size:14px;color:var(--mute)!important;text-decoration:none;width:max-content}
+.ck-return:hover{color:var(--ink)!important}
+.ck-card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:28px;animation:ckIn .35s cubic-bezier(.22,1,.36,1) both}
+.ck-setup h1{font-size:28px!important;margin:4px 0 6px}
+.ck-setup h3{font-size:14px;margin:20px 0 8px;color:var(--mute);font-weight:500}
+.ck-seg{display:flex;gap:8px;flex-wrap:wrap}
+.ck-pill{all:unset;cursor:pointer;padding:10px 16px;border-radius:10px;border:1px solid var(--line);font-weight:500;transition:background-color .15s,border-color .15s,transform .12s}
+.ck-pill:hover{border-color:color-mix(in srgb,var(--ink) 25%,transparent)}
+.ck-pill.on{background:var(--sea);border-color:var(--sea);color:#fff}
+.ck-pill:active,.ck-opt:active,.ck-wrap .btn:active{transform:scale(.96)}
+.ck-go{margin-top:26px;width:100%;min-height:48px!important;font-size:16px!important}
+.ck-top{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.ck-prog,.ck-time{height:6px;border-radius:99px;background:var(--paper2);overflow:hidden}
+.ck-prog i,.ck-time i{display:block;height:100%;background:var(--sea);border-radius:99px;transition:width .4s cubic-bezier(.22,1,.36,1)}
+.ck-time{height:4px}.ck-time i{width:100%;background:#f59e0b;transition:width .1s linear}
+.ck-flip{position:relative;perspective:1400px;min-height:340px;animation:ckIn .35s cubic-bezier(.22,1,.36,1) both}
+.ck-face{position:absolute;inset:0;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:28px;backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:transform .6s cubic-bezier(.22,1,.36,1);overflow:auto}
+.ck-flip.flipped .ck-front{transform:rotateY(-180deg)}
+.ck-flip.flipped .ck-face.ck-back{transform:rotateY(0)}
+.ck-flip.ok .ck-face.ck-back{border-color:color-mix(in srgb,#16a34a 50%,var(--line))}
+.ck-flip.no .ck-face.ck-back{border-color:color-mix(in srgb,#dc2626 45%,var(--line))}
+.ck-flip.leave{animation:ckOut .26s ease-in both}
+.ck-q{font-size:22px!important;line-height:1.35;margin:0 0 20px}
+.ck-opts{display:grid;gap:10px}
+.ck-opt{all:unset;cursor:pointer;padding:14px 16px;border:1px solid var(--line);border-radius:12px;font-size:16px;transition:background-color .15s,border-color .15s,transform .12s}
+.ck-opt:hover{border-color:var(--sea);background:color-mix(in srgb,var(--sea) 6%,var(--paper))}
+.ck-opt:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
+.ck-type{display:flex;gap:8px}
+.ck-type input{flex:1;font-size:17px!important;padding:12px 14px!important;border-radius:10px!important}
+.ck-verdict{font-size:26px;font-weight:600;margin-bottom:12px}
+.ck-verdict.good{color:#16a34a}.ck-verdict.bad{color:#dc2626}
+.ck-ans{font-size:18px;margin:0 0 10px}
+.ck-why{line-height:1.6;color:var(--ink)}
+.ck-next{display:flex;justify-content:flex-end;min-height:44px}
+.ck-next .btn{animation:ckIn .3s cubic-bezier(.22,1,.36,1) both}
+.ck-done{text-align:center}
+.ck-score{font-size:64px;font-weight:600;line-height:1;color:var(--sea)}
+.ck-score small{font-size:28px;color:var(--mute)}
+@keyframes ckIn{from{opacity:0;transform:translateY(10px) scale(.98)}}
+@keyframes ckOut{to{opacity:0;transform:translateX(-30px) rotate(-2deg)}}
+@media (prefers-reduced-motion:reduce){.ck-face{transition:none}.ck-flip,.ck-card,.ck-next .btn{animation:none}}
+@media(max-width:600px){.ck-face,.ck-card{padding:20px}.ck-flip{min-height:380px}.ck-q{font-size:19px!important}}
+.ck-face.ck-back{transform:rotateY(180deg)}.ck-flip.flipped .ck-face.ck-back{transform:rotateY(0)}
