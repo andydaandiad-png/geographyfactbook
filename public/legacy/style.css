@@ -799,3 +799,12 @@ svg .ga-bar{fill:var(--sea)}
 .isec-h{font-size:18px;margin:22px 0 8px}
 .sec-b .tabs{display:none}
 @media(max-width:900px){.wk-gal{grid-template-columns:repeat(2,1fr)}.pjump{position:static}}
+/* Fact explanations */
+.ifact-lead{font-size:16px;line-height:1.6;margin:6px 0 8px}
+.ifx{margin-top:12px;padding:14px 16px;border-left:3px solid var(--sea);background:var(--paper2);border-radius:0 10px 10px 0;font-size:15px;line-height:1.65;max-width:80ch}
+.ifx p{margin:0 0 10px}
+.ifx-h{font-size:12.5px;font-weight:600;color:var(--sea);margin-bottom:6px;letter-spacing:.01em}
+.ifx-same{color:var(--mute);font-size:14px;margin:0!important}
+.ifx-sk{height:54px;border-radius:6px;background:linear-gradient(90deg,var(--paper2),var(--line),var(--paper2));background-size:200% 100%;animation:ifxsk 1.2s linear infinite}
+@keyframes ifxsk{to{background-position:-200% 0}}
+:root:not([data-pal]) .top{background:var(--bg);backdrop-filter:none}

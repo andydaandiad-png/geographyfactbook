@@ -274,6 +274,40 @@ async function wikiPhotos(title, max = 24) {
   return (j.items || []).filter(it => it.type === 'image' && it.srcset?.length && !bad.test(it.title))
     .slice(0, max).map(it => ({ src: 'https:' + it.srcset[0].src, big: 'https:' + it.srcset[it.srcset.length - 1].src, caption: it.caption?.text || '', file: `${WIKI}/wiki/${encodeURIComponent(it.title.replace(/ /g, '_'))}` }));
 }
+// Short Wikipedia explanation for one fact ("Military and security forces" + "France").
+const wikiQueue = []; let wikiActive = 0;
+const wikiLimit = fn => new Promise((ok, no) => { wikiQueue.push([fn, ok, no]); wikiPump(); });
+function wikiPump() { while (wikiActive < 4 && wikiQueue.length) { const [fn, ok, no] = wikiQueue.shift(); wikiActive++; fn().then(ok, no).finally(() => { wikiActive--; wikiPump(); }); } }
+async function wikiExplain(q) {
+  const j = await wikiGet(`${WIKI}/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&exsentences=8&format=json&origin=*`);
+  const p = Object.values(j.query?.pages || {})[0];
+  return p?.extract ? { title: p.title, paras: p.extract.split('\n').map(x => x.trim()).filter(Boolean) } : null;
+}
+// Fills every .ifx[data-q] inside root with an explanation as it scrolls into view.
+function explainFacts(root, place, live) {
+  const seen = new Map();
+  const io = new IntersectionObserver(ents => ents.forEach(en => {
+    if (!en.isIntersecting) return; io.unobserve(en.target);
+    const el = en.target, q = el.dataset.q;
+    wikiLimit(() => wikiExplain(q)).then(r => {
+      if (!live() || !el.isConnected) return;
+      if (!r || !r.paras.length) { el.remove(); return; }
+      if (seen.has(r.title) && seen.get(r.title) !== el) { el.innerHTML = `<p class="ifx-same">More background: see “${esc(r.title)}” above.</p>`; return; }
+      seen.set(r.title, el);
+      el.innerHTML = `<div class="ifx-h">In detail · ${esc(r.title)}</div>${r.paras.map(p => `<p>${esc(p)}</p>`).join('')}<p class="wk-credit">From <a href="${WIKI}/wiki/${encodeURIComponent(r.title.replace(/ /g, '_'))}" target="_blank" rel="noopener">Wikipedia</a>, CC BY-SA 4.0</p>`;
+    }).catch(() => el.remove());
+  }), { rootMargin: '400px 0px' });
+  $$('.ifx[data-q]', root).forEach(x => io.observe(x));
+  return io;
+}
+// A plain-English opening line for a Factbook fact.
+function factLead(place, label, value) {
+  const l = label.replace(/\s*\(.*?\)\s*/g, ' ').trim(), lc = l.charAt(0).toLowerCase() + l.slice(1);
+  let first = String(value).split('\n')[0].replace(/\*\*/g, '').trim().replace(/^[^:]{2,60}:\s*(?=\S)/, m => /\d|est\./.test(value) ? '' : m);
+  if (!first || first.length > 150) return '';
+  const verb = /s$/i.test(l) && !/ss$|ous$|is$/i.test(l) ? 'are' : 'is';
+  return `<p class="ifact-lead">In <b>${esc(place)}</b>, the ${esc(lc)} ${verb} ${esc(first.replace(/;\s*/g, ', ').replace(/[.]$/, ''))}.</p>`;
+}
 // Renders photos + an overview + the full history for a place into el.
 async function wikiBlock(el, { query, exact, label }, live) {
   if (!el) return;
@@ -1366,11 +1400,12 @@ async function infoBlock(el, c, live) {
     const hl = t => { let h = md(t); if (qq.length > 1) { const re = new RegExp('(' + q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'); h = h.replace(/(<[^>]+>)|([^<]+)/g, (m, tag, text) => tag || text.replace(re, '<mark>$1</mark>')); } return h; };
     $('#ibody').innerHTML = info.map(([t, items], i) => {
       const its = items.filter(([l, x]) => !qq || norm(l).includes(qq) || norm(x).includes(qq)); n += its.length; if (!its.length) return '';
-      return `<section class="isec" id="is${i}"><h3 class="isec-h">${esc(t)}</h3>${its.map(([l, x]) => `<div class="item ifact"><div class="row" style="justify-content:space-between;gap:8px"><h3>${hl(l)}</h3><button class="btn sm addc" data-l="${esc(l)}" data-x="${esc(x)}">+ Flashcard</button></div><div class="md">${hl(x)}</div></div>`).join('')}</section>`;
+      return `<section class="isec" id="is${i}"><h3 class="isec-h">${esc(t)}</h3>${its.map(([l, x]) => `<div class="item ifact"><div class="row" style="justify-content:space-between;gap:8px"><h3>${hl(l)}</h3><button class="btn sm addc" data-l="${esc(l)}" data-x="${esc(x)}">+ Flashcard</button></div>${factLead(c.name, l, x)}<div class="md">${hl(x)}</div><div class="ifx" data-q="${esc(l.replace(/\s*\(.*?\)\s*/g, ' ').trim() + ' ' + c.name)}"><div class="ifx-sk"></div></div></div>`).join('')}</section>`;
     }).join('') || `<div class="card empty">No facts match “${esc(q)}”.</div>`;
     $('#icount').textContent = qq ? `${n} matching fact${n === 1 ? '' : 's'}` : `${n} facts`;
+    io?.disconnect(); io = explainFacts($('#ibody'), c.name, live);
   };
-  render('');
+  let io; render('');
   let tm; $('#isrch').oninput = e => { clearTimeout(tm); tm = setTimeout(() => render(e.target.value), 150); };
   $('#inav').onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); $('#isrch').value && ($('#isrch').value = '', render('')); document.getElementById('is' + a.dataset.s)?.scrollIntoView({ behavior: 'smooth' }); };
   $('#ibody').addEventListener('click', e => { const b = e.target.closest('.addc'); if (!b) return; const txt = b.dataset.x.split('\n')[0].replace(/\*\*/g, ''); cardModal(`${c.name}: ${b.dataset.l}?`, txt.length > 260 ? txt.slice(0, 250).replace(/\s\S*$/, '') + '…' : txt); });
