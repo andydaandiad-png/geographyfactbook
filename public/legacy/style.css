@@ -771,3 +771,31 @@ dialog input:focus-visible,[data-astryx-layer] input:focus-visible,.astryx-dialo
 @keyframes livePulse{70%{box-shadow:0 0 0 6px rgb(22 163 74/0)}100%{box-shadow:0 0 0 0 rgb(22 163 74/0)}}
 svg .ga-bar{fill:var(--sea)}
 .stat-num{font-variant-numeric:tabular-nums}
+/* Wikipedia photos and history; sections shown without clicking */
+.pjump{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 0;position:sticky;top:64px;z-index:5;padding:8px 0;background:var(--bg)}
+.pjump a{padding:6px 12px;border:1px solid var(--line);border-radius:999px;font-size:14px;color:var(--ink)!important;text-decoration:none;background:var(--paper)}
+.pjump a:hover{border-color:var(--sea)}
+.wk{margin-top:40px;scroll-margin-top:120px}
+.wk>h2{margin:0 0 14px}
+.wk-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.wk-gal .wk-ph:first-child{grid-column:span 2;grid-row:span 2}
+.wk-ph{all:unset;cursor:zoom-in;display:block;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:var(--paper2);position:relative}
+.wk-ph img{width:100%;height:100%;object-fit:cover;transition:transform .4s cubic-bezier(.22,1,.36,1)}
+.wk-ph:hover img{transform:scale(1.04)}
+.wk-ph:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
+.wk-ph.sk{animation:wkpulse 1.2s ease-in-out infinite}
+@keyframes wkpulse{50%{opacity:.5}}
+.wk-text{max-width:75ch;font-size:16.5px;line-height:1.7}
+.wk-text p{margin:0 0 14px}
+.wk-text h3,.wk-text h4,.wk-text h5{margin:28px 0 8px;scroll-margin-top:120px}
+.wk-toc{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 18px;font-size:14px}
+.wk-toc a{color:var(--sea)}
+.wk-credit{font-size:12.5px;color:var(--mute);margin:10px 0 0}
+.wk-credit a{color:inherit;text-decoration:underline}
+.wk-lb{margin:0}
+.wk-lb img{width:100%;max-height:70vh;object-fit:contain;border-radius:10px;background:#000}
+.wk-lb figcaption{margin-top:10px;font-size:14px;color:var(--mute)}
+#modalc.wide{max-width:min(1000px,94vw)!important;width:94vw}
+.isec-h{font-size:18px;margin:22px 0 8px}
+.sec-b .tabs{display:none}
+@media(max-width:900px){.wk-gal{grid-template-columns:repeat(2,1fr)}.pjump{position:static}}

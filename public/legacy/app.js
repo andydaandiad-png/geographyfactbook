@@ -221,11 +221,85 @@ app.addEventListener('click', e => {
   const b = e.target.closest('[data-more]'); if (!b) return;
   const box = b.previousElementSibling; box.innerHTML = md(b.dataset.more); delete box.dataset.gl; b.remove(); linkTerms(app, box.dataset.place || PLACE);
 });
+function sections(el, list) { // like tabs(), but every part is shown at once
+  el.innerHTML = list.map(([n]) => `<section class="wk"><h2>${esc(n)}</h2><div class="sec-b"></div></section>`).join('');
+  $$('.sec-b', el).forEach((b, i) => list[i][1](b));
+}
 function tabs(el, list) { // list: [[name, renderFn]]
   el.innerHTML = `<div class="tabs" role="tablist">${list.map(([n], i) => `<button role="tab" data-t="${i}" class="${i ? '' : 'on'}">${esc(n)}</button>`).join('')}</div><div class="tabc"></div>`;
   const show = i => { $$('.tabs button', el).forEach(b => b.classList.toggle('on', +b.dataset.t === i)); const c = $('.tabc', el); c.innerHTML = ''; list[i][1](c); };
   el.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(+b.dataset.t); });
   show(0);
+}
+/* ================= WIKIPEDIA: history and photos =================
+   Loaded live in the visitor's browser from Wikipedia's public API.
+   Text is CC BY-SA 4.0 (credited under each block); photos link to their
+   Wikimedia Commons pages, where each photo's author and licence are listed. */
+const WIKI = 'https://en.wikipedia.org';
+const wikiCache = new Map();
+const wikiGet = url => { if (!wikiCache.has(url)) wikiCache.set(url, fetch(url).then(r => r.ok ? r.json() : Promise.reject(r.status)).catch(e => { wikiCache.delete(url); throw e; })); return wikiCache.get(url); };
+async function wikiTitle(q, exact) {
+  if (exact) {
+    const j = await wikiGet(`${WIKI}/w/api.php?action=query&titles=${encodeURIComponent(exact)}&redirects=1&format=json&origin=*`);
+    const p = Object.values(j.query?.pages || {})[0];
+    if (p && !('missing' in p) && !/disambiguation/i.test(p.title)) return p.title;
+  }
+  const j = await wikiGet(`${WIKI}/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srlimit=1&format=json&origin=*`);
+  return j.query?.search?.[0]?.title || null;
+}
+async function wikiArticle(title) {
+  const j = await wikiGet(`${WIKI}/w/api.php?action=query&prop=extracts&explaintext=1&exsectionformat=wiki&redirects=1&titles=${encodeURIComponent(title)}&format=json&origin=*`);
+  const text = Object.values(j.query?.pages || {})[0]?.extract || '';
+  const out = { lead: [], secs: [] }; let cur = null;
+  for (const raw of text.split('\n')) {
+    const line = raw.trim(); if (!line) continue;
+    const h = line.match(/^(={2,5})\s*(.+?)\s*\1$/);
+    if (h) { cur = { level: h[1].length, title: h[2], paras: [] }; out.secs.push(cur); continue; }
+    (cur ? cur.paras : out.lead).push(line);
+  }
+  return out;
+}
+// The History section and every subsection under it (Etymology too when present)
+function wikiHistory(a) {
+  const pick = []; let on = 0;
+  for (const sec of a.secs) {
+    if (sec.level === 2) on = /^(history|etymology|name|toponymy|historical background)$/i.test(sec.title) || /^history\b/i.test(sec.title);
+    if (on && sec.paras.length) pick.push(sec);
+  }
+  return pick;
+}
+async function wikiPhotos(title, max = 24) {
+  const j = await wikiGet(`${WIKI}/api/rest_v1/page/media-list/${encodeURIComponent(title.replace(/ /g, '_'))}`);
+  const bad = /flag|coat_of_arms|coat of arms|\bmap\b|locator|location|logo|icon|seal|emblem|symbol|chart|graph|diagram|signature|banknote|coin|stamp|anthem|\.svg$|\.gif$|\.ogg$|\.webm$/i;
+  return (j.items || []).filter(it => it.type === 'image' && it.srcset?.length && !bad.test(it.title))
+    .slice(0, max).map(it => ({ src: 'https:' + it.srcset[0].src, big: 'https:' + it.srcset[it.srcset.length - 1].src, caption: it.caption?.text || '', file: `${WIKI}/wiki/${encodeURIComponent(it.title.replace(/ /g, '_'))}` }));
+}
+// Renders photos + an overview + the full history for a place into el.
+async function wikiBlock(el, { query, exact, label }, live) {
+  if (!el) return;
+  el.innerHTML = `<section class="wk"><h2>Photos</h2><div class="wk-gal"><div class="wk-ph sk"></div><div class="wk-ph sk"></div><div class="wk-ph sk"></div><div class="wk-ph sk"></div></div></section>`;
+  let title;
+  try { title = await wikiTitle(query, exact); } catch { title = null; }
+  if (!live()) return;
+  if (!title) { el.innerHTML = ''; return; }
+  const [art, pics] = await Promise.all([wikiArticle(title).catch(() => null), wikiPhotos(title).catch(() => [])]);
+  if (!live()) return;
+  const hist = art ? wikiHistory(art) : [];
+  const para = p => `<p>${esc(p)}</p>`;
+  const link = `<a href="${WIKI}/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}" target="_blank" rel="noopener">Wikipedia</a>`;
+  const credit = `<p class="wk-credit">Text from ${link}, available under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>`;
+  el.innerHTML = `
+    ${pics.length ? `<section class="wk" id="wk-photos"><h2>Photos of ${esc(label)}</h2><div class="wk-gal">${pics.map((p, i) => `<button class="wk-ph" data-i="${i}" aria-label="${esc(p.caption || 'Photo ' + (i + 1))}"><img src="${p.src}" alt="${esc(p.caption)}" loading="lazy" decoding="async"></button>`).join('')}</div><p class="wk-credit">Photos from Wikimedia Commons. Tap a photo for its caption, author and licence.</p></section>` : ''}
+    ${art?.lead.length ? `<section class="wk" id="wk-about"><h2>About ${esc(label)}</h2><div class="wk-text">${art.lead.map(para).join('')}</div></section>` : ''}
+    ${hist.length ? `<section class="wk" id="wk-history"><h2>History of ${esc(label)}</h2>${hist.length > 3 ? `<nav class="wk-toc">${hist.filter(h => h.level <= 3).map((h, i) => `<a href="#" data-h="${hist.indexOf(h)}">${esc(h.title)}</a>`).join('')}</nav>` : ''}
+      <div class="wk-text">${hist.map((h, i) => `${h.level > 2 || i ? `<h${Math.min(h.level + 1, 5)} id="wkh${i}">${esc(h.title)}</h${Math.min(h.level + 1, 5)}>` : `<span id="wkh${i}"></span>`}${h.paras.map(para).join('')}`).join('')}</div>${credit}</section>` : art?.lead.length ? credit : ''}`;
+  el.onclick = e => {
+    const t = e.target.closest('[data-h]'); if (t) { e.preventDefault(); document.getElementById('wkh' + t.dataset.h)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    const b = e.target.closest('.wk-ph[data-i]'); if (!b) return;
+    let i = +b.dataset.i;
+    const show = () => { const p = pics[i]; return `<figure class="wk-lb"><img src="${p.big}" alt="${esc(p.caption)}"><figcaption>${esc(p.caption || label)}<br><a href="${p.file}" target="_blank" rel="noopener">Photo source, author and licence</a></figcaption><div class="row" style="justify-content:space-between;margin-top:12px"><button class="btn" data-nav="-1">← Previous</button><span class="mute small">${i + 1} / ${pics.length}</span><button class="btn" data-nav="1">Next →</button></div></figure>`; };
+    modal(show(), () => { const box = $('#modalc'); box.classList.add('wide'); box.onclick = ev => { const n = ev.target.closest('[data-nav]'); if (!n) return; i = (i + +n.dataset.nav + pics.length) % pics.length; box.querySelector('.wk-lb').outerHTML = show(); }; });
+  };
 }
 function askBox() { /* removed: no AI on the site */ }
 function aiGuide() { /* removed: no AI on the site */ }
@@ -330,11 +404,12 @@ function viewContinent(id, live) {
     <div class="row"><a class="btn pri" href="#learnc-${c.id}">Learn in sections</a><button class="btn" id="studyc">Study ${esc(c.name)}</button><a class="btn" href="#explore">World map</a></div></div>
     <div class="fig" id="cmap"></div></div>
   <div class="facts">${Object.entries(c.stats).map(([k, v]) => factBox(k, esc(v))).join('')}</div>
-  <div id="ctabs"></div><div id="cask"></div>${sourcesFor('continent', c)}`;
+  <div id="cwiki"></div><div id="ctabs"></div><div id="cask"></div>${sourcesFor('continent', c)}`;
   const fitList = ctry.filter(x => x.cc !== 'RU' || c.id !== 'europe').map(x => x.cc);
   mapBox($('#cmap'), { feats: D.f110, proj: c.id === 'antarctica' ? focusProj({ type: 'Sphere' }, [0, -90], 10, 3, .2) : ccFocus(fitList), fill: f => D.cc[f.cc]?.cont === c.name ? c.color : null, onClick: cc => go('country-' + cc.toLowerCase()), label: 'Map of ' + c.name });
   $('#studyc').onclick = () => { store.set('sel', { ccs: ctry.filter(x => x.ind || x.un).map(x => x.cc) }); go('study'); };
-  tabs($('#ctabs'), [
+  wikiBlock($('#cwiki'), { query: c.name + ' continent', exact: c.name === 'Oceania' ? 'Oceania' : c.name, label: c.name }, live);
+  sections($('#ctabs'), [
     ...c.info.map(([t, items]) => [t, el => el.innerHTML = deepItems(items)]),
     [`Countries (${ctry.length})`, el => el.innerHTML = subs.map(s => `<h3 style="margin:18px 0 10px">${esc(s)}</h3><div class="cgrid">${ctry.filter(x => x.sub === s).map(x => `<a class="ccard" href="#country-${x.cc.toLowerCase()}">${flag(x.cc)}<div><b>${esc(x.name)}</b><small>${esc(x.cap[0] || '—')}${x.ind ? '' : ' · territory'}</small></div></a>`).join('')}</div>`).join('')],
     ['Rankings', el => {
@@ -351,7 +426,7 @@ async function viewCountry(code, live) {
   const cont = contByName[c.cont]; PLACE = c.name;
   app.innerHTML = `<div class="crumbs"><a href="#explore">Explore</a> › <a href="#continent-${cont.id}">${esc(c.cont)}</a> › ${esc(c.sub)} › ${esc(c.name)}</div>
   <div class="phead"><div class="ptitle">${flag(c.cc, 150, 112)}<h1>${esc(c.name)}</h1><div class="sub">${esc(c.official !== c.name ? c.official : c.sub)}${c.ind ? '' : ' · territory'}</div>${c.capll ? `<div class="coord" title="${esc(c.cap[0] || '')}">${geoc(c.capll)}${c.cap[0] ? ` · ${esc(c.cap[0])}` : ''}</div>` : ''}
-    <div class="row"><a class="btn pri" href="#info-${c.cc.toLowerCase()}">More info</a><a class="btn sea" href="#learn-${c.cc.toLowerCase()}">Learn in sections</a><button class="btn" id="learnc">Flashcard tour</button><button class="btn ghost" id="deckc">Add to a deck</button></div></div>
+    <div class="row"><a class="btn pri" href="#learn-${c.cc.toLowerCase()}">Learn in sections</a><button class="btn" id="learnc">Flashcard tour</button><button class="btn ghost" id="deckc">Add to a deck</button></div></div>
     <div class="fig" id="pmap"></div></div>
   <div class="facts">
     ${factBox('Capital', esc(c.cap.join(', ') || '—'))}${factBox('Population', fmt(c.pop))}${factBox('Area', c.area ? fmt(Math.round(c.area)) + ' km²' : '—')}
@@ -359,21 +434,29 @@ async function viewCountry(code, live) {
     ${factBox('Highest point', esc(c.hi || '—'))}${factBox('Lowest point', esc(c.lo || '—'))}${factBox('People are called', esc(c.dem || '—'))}
     ${factBox('Landlocked', c.land ? 'Yes' : 'No')}${factBox('Calling code', esc(c.call || '—'))}${factBox('Internet domain', esc(c.tld || '—'))}
   </div>
-  <div id="ptabs"><div class="card row" style="margin-top:24px"><span class="spin"></span> Loading the deep guide…</div></div>
-  <a class="allinfo tilt" href="#info-${c.cc.toLowerCase()}"><span class="qi">${ICON.guide}</span><span><b>See all information about ${esc(c.name)}</b><small>Government, energy, transport, health, military and more – searchable, with flashcards</small></span><span aria-hidden="true">→</span></a>
+  <nav class="pjump" id="pjump"><a href="#" data-j="wk-photos">Photos</a><a href="#" data-j="wk-history">History</a><a href="#" data-j="pinfo">All facts</a><a href="#" data-j="pdiv">States &amp; regions</a><a href="#" data-j="pcity">Cities</a></nav>
+  <div id="pwiki"></div>
+  <section id="pinfo" class="wk"><h2>All facts about ${esc(c.name)}</h2><div id="pinfob"><div class="card row"><span class="spin"></span> Loading…</div></div></section>
+  <div id="pmore"></div>
   <div id="pask"></div>${sourcesFor('country', c)}`;
   $('#learnc').onclick = () => startSession('learn', [c.cc], ['cap', 'flag', 'map'], null);
   $('#deckc').onclick = () => addToDeckModal([c.cc]);
   const pm = mapBox($('#pmap'), { feats: D.f110, proj: ccFocus([c.cc]), hl: new Set([c.cc]), rings: [c.cc], onClick: cc => go('country-' + cc.toLowerCase()), label: 'Map of ' + c.name, dots: c.capll ? [[c.capll[0], c.capll[1], c.cap[0]]] : [] });
   load50().then(() => { if (live()) pm.set({ feats: D.f50, proj: ccFocus([c.cc]) }); });
+  $('#pjump').onclick = e => { const a = e.target.closest('[data-j]'); if (!a) return; e.preventDefault(); document.getElementById(a.dataset.j)?.scrollIntoView({ behavior: 'smooth' }); };
+  wikiBlock($('#pwiki'), { query: c.name + ' country', exact: c.name, label: c.name }, live);
+  infoBlock($('#pinfob'), c, live);
   await loadDeep(c.cont); if (!live()) return;
   const d = D.deep[c.cc] || { info: [], states: [], cities: [] };
-  const T = d.info.map(([t, items]) => [t, el => el.innerHTML = deepItems(items)]);
+  const T = [];
   if (d.states.length) T.push([`States & regions (${d.states.length})`, el => { el.innerHTML = `<p class="mute">First-level divisions of ${esc(c.name)} (states, provinces, regions, counties…). Open one for a deep guide.</p><div class="list">${d.states.map((s, i) => `<a href="#state-${c.cc.toLowerCase()}-${i}"><span>${esc(s[0])}</span><small>${esc(s[1])}</small></a>`).join('')}</div>`; }]);
   if (d.cities.length) T.push([`Cities (${d.cities.length})`, el => { el.innerHTML = `<p class="mute">Cities and towns with 15,000+ people, biggest first. For smaller towns, use search.</p><div class="list">${d.cities.slice(0, 400).map((s, i) => `<a href="#city-${c.cc.toLowerCase()}-${i}"><span>${esc(s[0])}</span><small>${fmt(s[1])}</small></a>`).join('')}</div>${d.cities.length > 400 ? `<p class="mute small">Showing the 400 largest. Search to find any of the others.</p>` : ''}`; }]);
   if (c.borders.length) T.push([`Neighbours (${c.borders.length})`, el => el.innerHTML = `<div class="cgrid">${c.borders.map(b => D.c3[b]).filter(Boolean).map(x => `<a class="ccard" href="#country-${x.cc.toLowerCase()}">${flag(x.cc)}<div><b>${esc(x.name)}</b><small>${esc(x.cap[0] || '')}</small></div></a>`).join('')}</div>`]);
-  if (!d.info.length) T.unshift(['Overview', el => el.innerHTML = `<p class="mute">The CIA World Factbook has no separate guide for ${esc(c.name)}. The key facts above cover the basics.</p>`]);
-  tabs($('#ptabs'), T);
+  const ids = { 'States': 'pdiv', 'Cities': 'pcity', 'Neighbours': 'pnb' };
+  $('#pmore').innerHTML = T.map(([n], i) => `<section class="wk" id="${ids[n.split(' ')[0]] || 'pm' + i}"><h2>${esc(n)}</h2><div class="pm-body"></div></section>`).join('');
+  T.forEach(([, fn], i) => fn($$('#pmore .pm-body')[i]));
+  if (!d.states.length) $('#pjump [data-j=pdiv]')?.remove();
+  if (!d.cities.length) $('#pjump [data-j=pcity]')?.remove();
   askBox($('#pask'), c.name, `${c.name} is in ${c.sub}, ${c.cont}. Capital: ${c.cap.join(', ')}. Population about ${fmt(c.pop)}.`, live);
 }
 
@@ -386,14 +469,14 @@ function nearCities(ll, n = 10, maxKm = 250) {
 async function placeShell({ crumbs, title, sub, cc, ll, facts, kind, aiName, aiCtx, nearLL, live, zoomK = 2.4, nearKm = 250 }) {
   app.innerHTML = `<div class="crumbs">${crumbs}</div>
   <div class="phead"><div class="ptitle">${cc ? flag(cc, 90, 68) : ''}<h1>${esc(title)}</h1><div class="sub">${esc(sub)}</div></div><div class="fig" id="pmap"></div></div>
-  <div class="facts">${facts}</div><div id="near"></div><div id="aig"></div><div id="pask"></div>${sourcesFor('place', { name: title, ctx: aiCtx, cc })}`;
+  <div class="facts">${facts}</div><div id="pwiki"></div><div id="near"></div><div id="pask"></div>${sourcesFor('place', { name: title, ctx: aiCtx, cc })}`;
   PLACE = title;
   const opts = { feats: D.f50.length ? D.f50 : D.f110, hl: cc ? new Set([cc]) : new Set(), dots: ll ? [[ll[0], ll[1], title]] : [], onClick: x => go('country-' + x.toLowerCase()), label: 'Map of ' + title };
   opts.proj = ll ? focusProj({ type: 'Point', coordinates: [ll[1], ll[0]] }, [ll[1], ll[0]], 20, zoomK, zoomK) : cc ? ccFocus([cc]) : worldProj;
   const pm = mapBox($('#pmap'), opts);
   load50().then(() => { if (live()) pm.set({ feats: D.f50 }); });
   if (nearLL) { await loadAllDeep(); if (!live()) return; const ns = nearCities(nearLL, 10, nearKm).filter(x => x[3][0] !== title); if (ns.length) $('#near').innerHTML = `<h3 style="margin:24px 0 10px">Major cities nearby</h3><div class="list">${ns.map(([k, ncc, i, s]) => `<a href="#city-${ncc.toLowerCase()}-${i}"><span>${esc(s[0])}</span><small>${fmt(s[1])} · ${Math.round(k)} km</small></a>`).join('')}</div>`; }
-  aiGuide($('#aig'), kind, aiName, aiCtx, live);
+  wikiBlock($('#pwiki'), { query: `${aiName} ${aiCtx || ''}`.trim(), label: title }, live);
   askBox($('#pask'), title, `${title}${aiCtx ? ', ' + aiCtx : ''}`, live);
 }
 async function viewState(code, i, live) {
@@ -425,12 +508,13 @@ async function viewOceans(live) {
 async function viewOcean(id, live) {
   const name = id[0].toUpperCase() + id.slice(1) + ' Ocean', c = OCEAN_CTR[id]; if (!c) return go('oceans');
   app.innerHTML = `<div class="crumbs"><a href="#explore">Explore</a> › <a href="#oceans">Oceans</a> › ${esc(name)}</div>
-  <div class="phead"><div class="ptitle"><h1>${esc(name)}</h1><div class="sub">Part of the world ocean</div><div class="row"><a class="btn" href="#oceans">All oceans</a></div></div><div class="fig" id="pmap"></div></div><div id="otabs"><div class="spin"></div></div><div id="pask"></div>${sourcesFor('ocean', { name })}`;
+  <div class="phead"><div class="ptitle"><h1>${esc(name)}</h1><div class="sub">Part of the world ocean</div><div class="row"><a class="btn" href="#oceans">All oceans</a></div></div><div class="fig" id="pmap"></div></div><div id="owiki"></div><div id="otabs"><div class="spin"></div></div><div id="pask"></div>${sourcesFor('ocean', { name })}`;
   PLACE = 'the ' + name;
   mapBox($('#pmap'), { feats: D.f110, proj: (W, H) => d3.geoOrthographic().rotate([-c[0], -c[1]]).fitExtent([[12, 12], [W - 12, H - 12]], { type: 'Sphere' }).clipAngle(90), ocean: 'var(--sea-soft)', onClick: x => go('country-' + x.toLowerCase()) });
+  wikiBlock($('#owiki'), { query: name, exact: name, label: 'the ' + name }, live);
   await loadOceans(); if (!live()) return;
   const o = D.oceans.find(x => x.name === name);
-  tabs($('#otabs'), (o?.info || []).map(([t, items]) => [t, el => el.innerHTML = deepItems(items)]));
+  sections($('#otabs'), (o?.info || []).map(([t, items]) => [t, el => el.innerHTML = deepItems(items)]));
   askBox($('#pask'), name, name, live);
 }
 
@@ -1052,7 +1136,7 @@ const decks = () => store.get('decks', []);
 const saveDecks = d => store.set('decks', d);
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 function modal(html, bind) {
-  const m = $('#modal'); $('#modalc').innerHTML = html; m.classList.add('show');
+  const m = $('#modal'); const mc = $('#modalc'); mc.classList.remove('wide'); mc.onclick = null; mc.innerHTML = html; m.classList.add('show');
   const close = () => m.classList.remove('show');
   m.onclick = e => { if (e.target === m || e.target.closest('[data-close]')) close(); };
   bind && bind(close); $('#modalc input')?.focus();
@@ -1270,27 +1354,21 @@ new MutationObserver(() => linkTerms(app, PLACE)).observe(app, { childList: true
 /* ================= MORE INFO ================= */
 const infoP = {};
 const loadInfo = cc => infoP[cc] || (infoP[cc] = fetch(`data/info/${cc}.json`).then(r => r.ok ? r.json() : []).catch(() => []));
-async function viewInfo(code, live) {
-  const c = D.cc[code.toUpperCase()]; if (!c) return go('explore');
-  PLACE = c.name;
-  app.innerHTML = `<div class="crumbs"><a href="#explore">Explore</a> › <a href="#country-${code}">${esc(c.name)}</a> › All information</div>
-  <div class="row info-head">${flag(c.cc, 72, 54)}<div style="flex:1 1 240px"><h1 class="page-h">${esc(c.name)}</h1><p class="mute" style="margin:0">Every fact we have, grouped by topic. Search it, and turn any fact into a flashcard.</p></div><a class="btn" href="#country-${code}">← Back to guide</a></div>
-  <div class="info-tools"><input type="search" id="isrch" placeholder="Search ${esc(c.name)}'s facts – e.g. rivers, population, exports, president" aria-label="Search facts"><span class="mute small" id="icount"></span></div>
-  <div class="info-wrap"><nav class="info-nav" id="inav"></nav><div id="ibody"><div class="card row"><span class="spin"></span> Loading all information…</div></div></div>
-  <div id="isrc"></div>`;
-  $('#isrc').innerHTML = sourcesFor('country', c);
+function viewInfo(code) { go('country-' + code); }
+async function infoBlock(el, c, live) {
   const info = await loadInfo(c.cc); if (!live()) return;
-  if (!info.length) { $('#ibody').innerHTML = `<div class="card"><p>The CIA World Factbook doesn't have a separate entry for ${esc(c.name)}. The key facts are on its page.</p></div>`; return; }
+  if (!info.length) { el.innerHTML = `<p class="mute">The CIA World Factbook doesn't have a separate entry for ${esc(c.name)}. The key facts are at the top of this page.</p>`; return; }
+  el.innerHTML = `<div class="info-tools"><input type="search" id="isrch" placeholder="Search ${esc(c.name)}'s facts – e.g. rivers, exports, president" aria-label="Search facts"><span class="mute small" id="icount"></span></div>
+  <div class="info-wrap"><nav class="info-nav" id="inav"></nav><div id="ibody"></div></div>`;
   $('#inav').innerHTML = info.map(([t, items], i) => `<a href="#" data-s="${i}">${esc(t)} <small>${items.length}</small></a>`).join('');
   const render = q => {
     const qq = norm(q.trim()); let n = 0;
     const hl = t => { let h = md(t); if (qq.length > 1) { const re = new RegExp('(' + q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'); h = h.replace(/(<[^>]+>)|([^<]+)/g, (m, tag, text) => tag || text.replace(re, '<mark>$1</mark>')); } return h; };
     $('#ibody').innerHTML = info.map(([t, items], i) => {
       const its = items.filter(([l, x]) => !qq || norm(l).includes(qq) || norm(x).includes(qq)); n += its.length; if (!its.length) return '';
-      return `<section class="isec" id="is${i}"><h2>${esc(t)}</h2>${its.map(([l, x]) => `<div class="item ifact"><div class="row" style="justify-content:space-between;gap:8px"><h3>${hl(l)}</h3><button class="btn sm addc" data-l="${esc(l)}" data-x="${esc(x)}">+ Flashcard</button></div><div class="md">${hl(x.length > 1600 && !qq ? x.slice(0, 1400).replace(/\s\S*$/, '') + '…' : x)}</div>${x.length > 1600 && !qq ? `<button class="more" data-more="${esc(x)}">Read more</button>` : ''}</div>`).join('')}</section>`;
+      return `<section class="isec" id="is${i}"><h3 class="isec-h">${esc(t)}</h3>${its.map(([l, x]) => `<div class="item ifact"><div class="row" style="justify-content:space-between;gap:8px"><h3>${hl(l)}</h3><button class="btn sm addc" data-l="${esc(l)}" data-x="${esc(x)}">+ Flashcard</button></div><div class="md">${hl(x)}</div></div>`).join('')}</section>`;
     }).join('') || `<div class="card empty">No facts match “${esc(q)}”.</div>`;
     $('#icount').textContent = qq ? `${n} matching fact${n === 1 ? '' : 's'}` : `${n} facts`;
-    $$('.ifact .md', app).forEach(m => m.dataset.place = c.name);
   };
   render('');
   let tm; $('#isrch').oninput = e => { clearTimeout(tm); tm = setTimeout(() => render(e.target.value), 150); };
