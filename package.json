@@ -23,6 +23,7 @@
     "@astryxdesign/cli": "^0.7.25",
     "@astryxdesign/core": "^0.7.25",
     "@astryxdesign/theme-neutral": "^0.7.25",
+    "@mlc-ai/web-llm": "^0.2.89",
     "@stylexjs/stylex": "^0.19.2",
     "@supabase/supabase-js": "^2.120.0",
     "d3": "^7.9.2",

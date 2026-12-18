@@ -6,9 +6,11 @@ import Admin from './pages/Admin.jsx';
 import { SignInDialog, AccountMenu } from './components/AccountPopups.jsx';
 import { supabase } from './lib/supabase.js';
 import { useAccount, applyLevelGrant } from './lib/useAccount.js';
+import { startTracking } from './lib/track.js';
+import Ask from './pages/Ask.jsx';
 
 // Pages ported to React. Everything else still runs from public/legacy until it is ported.
-const pageFor = h => (/^admin(-accounts|-account-[0-9a-f-]{36})?$/.test(h) ? Admin : null);
+const pageFor = h => (/^admin(-accounts|-account-[0-9a-f-]{36})?$/.test(h) ? Admin : h === 'ask' ? Ask : null);
 const current = () => decodeURIComponent(location.hash.slice(1));
 
 export default function App() {
@@ -19,7 +21,7 @@ export default function App() {
   const { session, profile } = useAccount();
 
   useEffect(() => {
-    loadLegacy();
+    loadLegacy(); startTracking();
     const on = () => setHash(current());
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);

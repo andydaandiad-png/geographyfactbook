@@ -1,0 +1,3 @@
+-- Applied to the live project as migration 'site_visit_counter' (2026-12-17).
+-- Tables visits and presence (RLS on, no direct access), function track(v,p,c) for every visitor,
+-- and site_stats() for admins only. See the Supabase dashboard > Database > Migrations for the full SQL.
