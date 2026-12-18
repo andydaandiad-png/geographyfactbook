@@ -127,6 +127,7 @@ export default function EditSite() {
               </Stack>
             </Stack>
           )}
+          {credit && <Text size="sm">Tokens used so far: <b>{Number(credit.tokensIn || 0).toLocaleString()}</b> read, <b>{Number(credit.tokensOut || 0).toLocaleString()}</b> written, over {Number(credit.calls || 0).toLocaleString()} steps · ${Number(credit.spentTotal || 0).toFixed(2)} total</Text>}
           <Text color="secondary" size="sm">An estimate from list prices. Your billing page has the exact amount.</Text>
         </Stack>
       </Card>

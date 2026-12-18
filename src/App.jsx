@@ -7,6 +7,8 @@ import { SignInDialog, AccountMenu } from './components/AccountPopups.jsx';
 import { supabase } from './lib/supabase.js';
 import { useAccount, applyLevelGrant } from './lib/useAccount.js';
 import { startTracking } from './lib/track.js';
+import { startOverrides } from './lib/overrides.js';
+import EditMode from './components/EditMode.jsx';
 import Ask from './pages/Ask.jsx';
 
 // Pages ported to React. Everything else still runs from public/legacy until it is ported.
@@ -21,7 +23,7 @@ export default function App() {
   const { session, profile } = useAccount();
 
   useEffect(() => {
-    loadLegacy(); startTracking();
+    loadLegacy(); startTracking(); startOverrides();
     const on = () => setHash(current());
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
@@ -60,6 +62,7 @@ export default function App() {
       <div className="legacy-root" dangerouslySetInnerHTML={{ __html: legacyMarkup }} />
       {Page && <main className="react-main"><Stack paddingBlock={8} paddingInline={6} maxWidth={1200} className="react-wrap"><Page hash={hash} /></Stack></main>}
       <SignInDialog isOpen={signIn} onOpenChange={setSignIn} />
+      {profile?.is_owner && !Page && <EditMode />}
       {anchor && session && <AccountMenu anchor={anchor} isOpen={menu} onOpenChange={setMenu} profile={profile} />}
     </>
   );

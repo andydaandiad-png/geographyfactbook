@@ -888,3 +888,19 @@ svg .ga-bar{fill:var(--sea)}
 .wcap{margin-bottom:24px}
 .range-pick{overflow-x:auto;scrollbar-width:none;max-width:100%}
 .range-pick>*{min-width:max-content}
+/* edit mode (owner only) */
+.ov-hidden{display:none!important}
+body.show-hidden .ov-hidden{display:revert!important;opacity:.35;outline:2px dashed var(--bad)!important}
+#edit-pencil{position:fixed;right:20px;bottom:20px;z-index:90;width:56px;height:56px;border-radius:50%;border:0;background:var(--sea);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 20px rgb(0 0 0/.22);transition:transform .15s,background .15s}
+#edit-pencil:hover{transform:scale(1.06)}#edit-pencil:active{transform:scale(.94)}
+#edit-pencil.on{background:var(--ink);color:var(--bg)}
+#edit-ui{position:fixed;right:20px;bottom:88px;z-index:90;width:min(360px,calc(100vw - 40px));max-height:calc(100vh - 120px);overflow:auto;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 16px 48px rgb(0 0 0/.22)}
+body.editing .legacy-root .ov-hover{outline:2px dashed color-mix(in srgb,var(--sea) 70%,transparent)!important;outline-offset:2px;cursor:pointer}
+body.editing .legacy-root .ov-selected{outline:3px solid var(--sea)!important;outline-offset:2px}
+body.editing .legacy-root [contenteditable=true]{outline:3px solid var(--sea)!important;background:color-mix(in srgb,var(--sea) 8%,transparent);cursor:text}
+.ov-drop-before{box-shadow:inset 0 4px 0 var(--sea),-4px 0 0 var(--sea)!important}
+.ov-drop-after{box-shadow:inset 0 -4px 0 var(--sea),4px 0 0 var(--sea)!important}
+.ov-color{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.ov-color input{width:30px;height:26px;border:1px solid var(--line);border-radius:6px;padding:0;background:none;cursor:pointer}
+.ov-history{max-height:180px;overflow:auto}
+@media(max-width:600px){#edit-ui{right:10px;left:10px;width:auto;bottom:84px;max-height:55vh}}
