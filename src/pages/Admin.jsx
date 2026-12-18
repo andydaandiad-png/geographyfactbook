@@ -9,6 +9,7 @@ import { useAccount } from '../lib/useAccount.js';
 import Overview from './admin/Overview.jsx';
 import Accounts from './admin/Accounts.jsx';
 import ManageAccount from './admin/ManageAccount.jsx';
+import EditSite from './admin/EditSite.jsx';
 
 // #admin → usage overview, #admin-accounts → manage accounts, #admin-account-<id> → one account
 export default function Admin({ hash }) {
@@ -18,18 +19,19 @@ export default function Admin({ hash }) {
   if (!session) return <Banner status="warning" title="Sign in to continue" endContent={<Button size="sm" label="Sign in" onClick={() => document.getElementById('acctBtn')?.click()} />} />;
   if (!profile?.is_admin) return <Banner status="warning" title="Only verified admins can open this page" />;
   const one = hash.match(/^admin-account-([0-9a-f-]{36})$/)?.[1];
-  const tab = hash === 'admin' ? 'overview' : 'accounts';
+  const tab = hash === 'admin' ? 'overview' : hash === 'admin-edit' && profile.is_owner ? 'edit' : 'accounts';
   return (
     <Stack gap={5}>
       <Stack gap={1}>
         <Heading level={1}>Admin</Heading>
         <Text color="secondary">Signed in as {profile.username}{profile.is_owner ? ' · owner' : ''}</Text>
       </Stack>
-      <TabList value={tab} onChange={v => { location.hash = v === 'overview' ? 'admin' : 'admin-accounts'; }} hasDivider>
+      <TabList value={tab} onChange={v => { location.hash = v === 'overview' ? 'admin' : v === 'edit' ? 'admin-edit' : 'admin-accounts'; }} hasDivider>
         <Tab value="overview" label="Usage overview" />
         <Tab value="accounts" label="Manage accounts" />
+        {profile.is_owner && <Tab value="edit" label="Edit site" />}
       </TabList>
-      {one ? <ManageAccount id={one} me={profile} /> : tab === 'overview' ? <Overview /> : <Accounts me={profile.id} />}
+      {one ? <ManageAccount id={one} me={profile} /> : tab === 'overview' ? <Overview /> : tab === 'edit' ? <EditSite /> : <Accounts me={profile.id} />}
     </Stack>
   );
 }

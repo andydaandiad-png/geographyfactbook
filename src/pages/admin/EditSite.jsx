@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState } from 'react';
+import { Stack } from '@astryxdesign/core/Stack';
+import { Card } from '@astryxdesign/core/Card';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Text } from '@astryxdesign/core/Text';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Markdown } from '@astryxdesign/core/Markdown';
+import { ChatMessageList, ChatMessage, ChatMessageBubble, ChatSystemMessage, ChatComposer } from '@astryxdesign/core/Chat';
+import { supabase } from '../../lib/supabase.js';
+
+// Owner only. Describe a change; the site-edit function (Supabase) has Claude find and edit
+// the files on GitHub. Nothing goes live until Publish; the site redeploys in about a minute.
+const KEY = 'lg.siteedit';
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
+const save = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
+const MAX_STEPS = 16;
+const VERB = { list_files: 'Looked at files in', search_file: 'Searched', read_file: 'Read', edit_file: 'Changed', create_file: 'Wrote' };
+
+async function call(body) {
+  const { data, error } = await supabase.functions.invoke('site-edit', { body });
+  if (error) { let b = {}; try { b = await error.context.json(); } catch {} return { ...b, error: b.error || (b.setup ? null : error.message) }; }
+  return data;
+}
+
+export default function EditSite() {
+  const init = load();
+  const [messages, setMessages] = useState(init?.messages || []);
+  const [staged, setStaged] = useState(init?.staged || {});
+  const [log, setLog] = useState(init?.log || []);
+  const [title, setTitle] = useState(init?.title || '');
+  const [busy, setBusy] = useState(false);
+  const [setup, setSetup] = useState(null);
+  const [note, setNote] = useState(null);
+  const [tokens, setTokens] = useState(init?.tokens || { in: 0, out: 0 });
+  const [undoArm, setUndoArm] = useState(false);
+  const stop = useRef(false);
+  useEffect(() => { save({ messages, staged, log, title, tokens }); }, [messages, staged, log, title, tokens]);
+  useEffect(() => { call({ action: 'status' }).then(r => { if (r?.setup) setSetup(r.missing); }); }, []);
+
+  const files = Object.keys(staged);
+  const add = item => setLog(l => [...l, item]);
+
+  async function send(text) {
+    const q = text.trim(); if (!q || busy) return;
+    setNote(null); setBusy(true); stop.current = false;
+    if (!title) setTitle(q.slice(0, 120));
+    add({ from: 'user', text: q });
+    let msgs = [...messages, { role: 'user', content: q }], st = staged, used = { ...tokens };
+    for (let i = 0; i < MAX_STEPS && !stop.current; i++) {
+      const r = await call({ messages: msgs, staged: st });
+      if (r?.setup) { setSetup(r.missing); break; }
+      if (r?.error) { add({ from: 'note', text: 'Stopped: ' + r.error }); break; }
+      msgs = r.messages; st = r.staged;
+      used = { in: used.in + (r.usage?.input_tokens || 0) + (r.usage?.cache_read_input_tokens || 0) + (r.usage?.cache_creation_input_tokens || 0), out: used.out + (r.usage?.output_tokens || 0) };
+      setMessages(msgs); setStaged(st); setTokens(used);
+      r.steps.forEach(s => add({ from: 'step', text: `${VERB[s.tool] || s.tool} ${s.label}`.trim() + (s.result.startsWith('Not changed') || s.result.startsWith('Error') ? ` – ${s.result}` : '') }));
+      if (r.text && r.done) add({ from: 'bot', text: r.text });
+      if (r.done) break;
+      if (i === MAX_STEPS - 1) add({ from: 'note', text: 'Paused after many steps to save credit. Say "keep going" to continue.' });
+    }
+    if (stop.current) add({ from: 'note', text: 'Stopped.' });
+    setBusy(false);
+  }
+
+  async function publish() {
+    setBusy(true);
+    const r = await call({ action: 'publish', staged, message: title ? `Admin edit: ${title}` : 'Admin edit' });
+    setBusy(false);
+    if (r?.error) { setNote({ status: 'error', title: 'Couldn\'t publish', text: r.error }); return; }
+    setNote({ status: 'success', title: 'Published', text: 'The site updates in about a minute. Refresh the page after that to see it.' });
+    clear();
+  }
+  function clear() { setMessages([]); setStaged({}); setLog([]); setTitle(''); }
+  async function undo() {
+    if (!undoArm) { setUndoArm(true); setTimeout(() => setUndoArm(false), 5000); return; }
+    setUndoArm(false); setBusy(true);
+    const r = await call({ action: 'undo' });
+    setBusy(false);
+    setNote(r?.error ? { status: 'error', title: 'Couldn\'t undo', text: r.error } : { status: 'success', title: 'Undone', text: `Put back the site from before "${r.undone}". Live in about a minute.` });
+  }
+
+  if (setup) return (
+    <Banner status="info" title="Connect your Claude API key and GitHub first"
+      description={`Add these secrets in Supabase (Edge Functions → Secrets): ${setup.join(' and ')}. Then come back to this page.`}
+      endContent={<Button size="sm" variant="secondary" label="Open Supabase secrets" href="https://supabase.com/dashboard/project/gsmujwibnrlvxknsosej/functions/secrets" target="_blank" rel="noreferrer" />} />
+  );
+
+  return (
+    <Stack gap={4}>
+      <Text color="secondary">Describe a change to the site in plain words. It finds the right files and makes the edit, then you review and publish. Only you can see this tab.</Text>
+      {note && <Banner status={note.status} title={note.title} description={note.text} />}
+      <Card padding={0} className="ask-chat">
+        <ChatMessageList align="top" isStreaming={busy} emptyState={
+          <Stack gap={2} padding={5}>
+            <Text color="secondary">For example: "Make the Study button on the home page say Practice" or "Add a fun fact about Japan to the home page".</Text>
+          </Stack>
+        }>
+          {log.map((m, i) => m.from === 'user' ? (
+            <ChatMessage key={i} sender="user"><ChatMessageBubble>{m.text}</ChatMessageBubble></ChatMessage>
+          ) : m.from === 'bot' ? (
+            <ChatMessage key={i} sender="assistant"><ChatMessageBubble variant="ghost"><Markdown>{m.text}</Markdown></ChatMessageBubble></ChatMessage>
+          ) : <ChatSystemMessage key={i}>{m.text}</ChatSystemMessage>)}
+          {busy && <ChatSystemMessage>Working…</ChatSystemMessage>}
+        </ChatMessageList>
+        <div className="ask-composer">
+          <ChatComposer onSubmit={send} onStop={() => { stop.current = true; }} isStopShown={busy} isDisabled={false} placeholder="What should change on the site?" />
+        </div>
+      </Card>
+
+      <Card>
+        <Stack gap={3}>
+          <Heading level={3}>Changes waiting to publish</Heading>
+          {files.length ? <Text>{files.join(', ')}</Text> : <Text color="secondary" size="sm">None yet.</Text>}
+          <Stack direction="horizontal" gap={2} wrap="wrap">
+            <Button variant="primary" label="Publish" isDisabled={!files.length || busy} onClick={publish} />
+            <Button variant="secondary" label="Discard and start over" isDisabled={busy || (!files.length && !log.length)} onClick={clear} />
+            <Button variant="tertiary" label={undoArm ? 'Click again to undo the last published change' : 'Undo last published change'} isDisabled={busy} onClick={undo} />
+          </Stack>
+          <Text color="secondary" size="sm">Used this session: {tokens.in.toLocaleString()} tokens read, {tokens.out.toLocaleString()} written. Your remaining credit is on console.anthropic.com. Starting over after each change keeps it cheaper.</Text>
+        </Stack>
+      </Card>
+    </Stack>
+  );
+}

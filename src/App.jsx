@@ -10,7 +10,7 @@ import { startTracking } from './lib/track.js';
 import Ask from './pages/Ask.jsx';
 
 // Pages ported to React. Everything else still runs from public/legacy until it is ported.
-const pageFor = h => (/^admin(-accounts|-account-[0-9a-f-]{36})?$/.test(h) ? Admin : h === 'ask' ? Ask : null);
+const pageFor = h => (/^admin(-accounts|-edit|-account-[0-9a-f-]{36})?$/.test(h) ? Admin : h === 'ask' ? Ask : null);
 const current = () => decodeURIComponent(location.hash.slice(1));
 
 export default function App() {
