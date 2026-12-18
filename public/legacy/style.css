@@ -886,3 +886,5 @@ svg .ga-bar{fill:var(--sea)}
 .study-tabs a{padding:9px 16px;border-radius:9px;font-weight:700;color:var(--mute)!important;text-decoration:none;min-height:42px;display:flex;align-items:center;transition:background .15s,color .15s}
 .study-tabs a.on{background:var(--paper);color:var(--coral-ink)!important;box-shadow:0 1px 3px #0002}
 .wcap{margin-bottom:24px}
+.range-pick{overflow-x:auto;scrollbar-width:none;max-width:100%}
+.range-pick>*{min-width:max-content}
