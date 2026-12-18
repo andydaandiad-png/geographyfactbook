@@ -7,6 +7,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Markdown } from '@astryxdesign/core/Markdown';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { ChatMessageList, ChatMessage, ChatMessageBubble, ChatSystemMessage, ChatComposer } from '@astryxdesign/core/Chat';
 import { supabase } from '../../lib/supabase.js';
 
@@ -16,6 +17,12 @@ const KEY = 'lg.siteedit';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
 const save = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
 const MAX_STEPS = 16;
+// Which model does the editing. Cheaper models are fine for small changes.
+const MODELS = [
+  ['claude-haiku-5-5', 'Quick', 'Cheapest. Small text or color changes.'],
+  ['claude-sonnet-5-5', 'Normal', 'About half the cost of Best. Most changes.'],
+  ['claude-opus-5-5', 'Best', 'Most expensive. Big or tricky changes.'],
+];
 const VERB = { list_files: 'Looked at files in', search_file: 'Searched', read_file: 'Read', edit_file: 'Changed', create_file: 'Wrote' };
 
 async function call(body) {
@@ -36,6 +43,8 @@ export default function EditSite() {
   const [tokens, setTokens] = useState(init?.tokens || { in: 0, out: 0 });
   const [undoArm, setUndoArm] = useState(false);
   const stop = useRef(false);
+  const [model, setModel] = useState(() => { try { const m = localStorage.getItem('lg.editmodel'); return MODELS.some(x => x[0] === m) ? m : 'claude-sonnet-5-5'; } catch { return 'claude-sonnet-5-5'; } });
+  const pickModel = m => { setModel(m); try { localStorage.setItem('lg.editmodel', m); } catch {} };
   const [credit, setCredit] = useState(null);
   const [newBal, setNewBal] = useState(null);
   const [editBal, setEditBal] = useState(false);
@@ -59,7 +68,7 @@ export default function EditSite() {
     add({ from: 'user', text: q });
     let msgs = [...messages, { role: 'user', content: q }], st = staged, used = { ...tokens };
     for (let i = 0; i < MAX_STEPS && !stop.current; i++) {
-      const r = await call({ messages: msgs, staged: st });
+      const r = await call({ messages: msgs, staged: st, model });
       if (r?.setup) { setSetup(r.missing); break; }
       if (r?.error) { add({ from: 'note', text: 'Stopped: ' + r.error }); break; }
       msgs = r.messages; st = r.staged;
@@ -137,7 +146,13 @@ export default function EditSite() {
           {busy && <ChatSystemMessage>Working…</ChatSystemMessage>}
         </ChatMessageList>
         <div className="ask-composer">
-          <ChatComposer onSubmit={send} onStop={() => { stop.current = true; }} isStopShown={busy} isDisabled={false} placeholder="What should change on the site?" />
+          <ChatComposer onSubmit={send} onStop={() => { stop.current = true; }} isStopShown={busy} isDisabled={false} placeholder="What should change on the site?"
+            footerActions={
+              <SegmentedControl label="Model" value={model} onChange={pickModel} size="sm" isDisabled={busy}>
+                {MODELS.map(([v, n]) => <SegmentedControlItem key={v} value={v} label={n} />)}
+              </SegmentedControl>
+            } />
+          <Text color="secondary" size="sm">{MODELS.find(m => m[0] === model)[2]}</Text>
         </div>
       </Card>
 

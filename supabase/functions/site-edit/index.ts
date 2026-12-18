@@ -8,7 +8,13 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const REPO = 'andydaandiad-png/geographyfactbook';
 const BRANCH = 'main';
-const MODEL = 'claude-opus-5-5';
+// USD per million tokens: [input, output, 5-minute cache write, cache read]; Haiku costs more past 100k prompt tokens
+const MODELS: Record<string, (promptTokens: number) => number[]> = {
+  'claude-haiku-5-5': (p) => (p > 100_000 ? [0.5, 2.5, 0.625, 0.05] : [0.1, 0.5, 0.125, 0.01]),
+  'claude-sonnet-5-5': () => [2, 10, 2.5, 0.1],
+  'claude-opus-5-5': () => [4, 20, 5, 0.2],
+};
+const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -133,6 +139,7 @@ Deno.serve(async (req) => {
     // one model step
     const staged: Record<string, string> = body.staged || {};
     const messages = body.messages || [];
+    const MODEL = body.model in MODELS ? body.model : DEFAULT_MODEL;
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -140,9 +147,11 @@ Deno.serve(async (req) => {
     });
     const out = await r.json();
     if (!r.ok) return json({ error: `Claude API: ${out?.error?.message || r.status}` }, 502);
-    // record what this call cost (Claude Opus 5.5 list prices, USD per million tokens)
+    // record what this call cost, from the model's list prices
     const u = out.usage || {};
-    const cost = ((u.input_tokens || 0) * 4 + (u.output_tokens || 0) * 20 + (u.cache_creation_input_tokens || 0) * 5 + (u.cache_read_input_tokens || 0) * 0.2) / 1e6;
+    const prompt = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
+    const [pi, po, pw, pr] = MODELS[MODEL](prompt);
+    const cost = ((u.input_tokens || 0) * pi + (u.output_tokens || 0) * po + (u.cache_creation_input_tokens || 0) * pw + (u.cache_read_input_tokens || 0) * pr) / 1e6;
     await admin.from('api_spend').insert({ input_tokens: u.input_tokens || 0, output_tokens: u.output_tokens || 0, cache_write_tokens: u.cache_creation_input_tokens || 0, cache_read_tokens: u.cache_read_input_tokens || 0, cost });
     const results: any[] = [];
     const steps: { tool: string; label: string; result: string }[] = [];
