@@ -879,3 +879,10 @@ svg .ga-bar{fill:var(--sea)}
 .ask-src-title{font-weight:600;color:var(--color-text-link,var(--sea));text-decoration:none}
 .ask-src-title:hover{text-decoration:underline}
 .ov-tables>*{flex:1 1 320px;min-width:0}
+/* Study page: mode tabs + capitals map */
+.study-top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px;margin-bottom:18px}
+.study-top .page-h{margin:0}
+.study-tabs{display:flex;gap:4px;background:var(--paper2);padding:4px;border-radius:12px}
+.study-tabs a{padding:9px 16px;border-radius:9px;font-weight:700;color:var(--mute)!important;text-decoration:none;min-height:42px;display:flex;align-items:center;transition:background .15s,color .15s}
+.study-tabs a.on{background:var(--paper);color:var(--coral-ink)!important;box-shadow:0 1px 3px #0002}
+.wcap{margin-bottom:24px}

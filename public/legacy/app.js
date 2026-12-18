@@ -133,7 +133,7 @@ const S = { session: null, free: null, ask: [] };
 const routes = [
   [/^home$/, viewHome], [/^explore$/, viewExplore], [/^continent-([a-z-]+)$/, viewContinent], [/^country-([a-z]{2})$/, viewCountry],
   [/^state-([a-z]{2})-(\d+)$/, viewState], [/^city-([a-z]{2})-(\d+)$/, viewCity], [/^oceans$/, viewOceans], [/^ocean-([a-z]+)$/, viewOcean],
-  [/^info-([a-z]{2})$/, viewInfo], [/^study$/, viewStudy], [/^session$/, viewSession], [/^cards$/, viewCards], [/^deck-([a-z0-9]+)$/, viewDeck], [/^learn-([a-z]{2})$/, viewLearnCountry], [/^learnc-([a-z-]+)$/, viewLearnCont], [/^locker$/, viewLocker], [/^check$/, viewCheck]
+  [/^info-([a-z]{2})$/, viewInfo], [/^study$/, viewCapitals], [/^study-custom$/, viewStudy], [/^session$/, viewSession], [/^cards$/, viewCards], [/^deck-([a-z0-9]+)$/, viewDeck], [/^learn-([a-z]{2})$/, viewLearnCountry], [/^learnc-([a-z-]+)$/, viewLearnCont], [/^locker$/, viewLocker], [/^check$/, viewCheck]
 ];
 let navTok = 0;
 function route() {
@@ -497,7 +497,7 @@ function viewContinent(id, live) {
   <div id="cwiki"></div><div id="ctabs"></div><div id="cask"></div>${sourcesFor('continent', c)}`;
   const fitList = ctry.filter(x => x.cc !== 'RU' || c.id !== 'europe').map(x => x.cc);
   mapBox($('#cmap'), { feats: D.f110, proj: c.id === 'antarctica' ? focusProj({ type: 'Sphere' }, [0, -90], 10, 3, .2) : ccFocus(fitList), fill: f => D.cc[f.cc]?.cont === c.name ? c.color : null, onClick: cc => go('country-' + cc.toLowerCase()), label: 'Map of ' + c.name });
-  $('#studyc').onclick = () => { store.set('sel', { ccs: ctry.filter(x => x.ind || x.un).map(x => x.cc) }); go('study'); };
+  $('#studyc').onclick = () => { store.set('sel', { ccs: ctry.filter(x => x.ind || x.un).map(x => x.cc) }); go('study-custom'); };
   wikiBlock($('#cwiki'), { query: c.name + ' continent', exact: c.name === 'Oceania' ? 'Oceania' : c.name, label: c.name }, live);
   sections($('#ctabs'), [
     ...c.info.map(([t, items]) => [t, el => el.innerHTML = deepItems(items)]),
@@ -679,6 +679,17 @@ function deckStats(cards) {
 
 /* ================= STUDY BUILDER ================= */
 const defCfg = { mode: 'game', gm: ['mc', 'click'], n: 20, t: 0 };
+const studyTabs = on => `<div class="study-top"><h1 class="page-h">Study</h1><nav class="study-tabs" aria-label="Study modes"><a href="#study" class="${on === 'map' ? 'on' : ''}" ${on === 'map' ? 'aria-current="page"' : ''}>Capitals map</a><a href="#study-custom" class="${on === 'custom' ? 'on' : ''}" ${on === 'custom' ? 'aria-current="page"' : ''}>Build your own</a></nav></div>`;
+let capP = null;
+function viewCapitals(live) {
+  app.innerHTML = `${studyTabs('map')}<div id="wcap" class="wcap"><p class="mute">Loading…</p></div>`;
+  capP = capP || new Promise((ok, no) => { const s = document.createElement('script'); s.src = `legacy/capitals.js?v=${window.__lgBuild || ''}`; s.onload = ok; s.onerror = () => { capP = null; no(); }; document.body.appendChild(s); });
+  capP.then(() => {
+    if (!live()) return;
+    const host = $('#wcap'); host.innerHTML = '';
+    window.mountCapitals(host, { xp: (n, why) => addXP(n, why) });
+  }, () => { if (live()) $('#wcap').innerHTML = '<p class="mute">The capitals map did not load. Check your connection and refresh.</p>'; });
+}
 function viewStudy(live) {
   const sel = store.get('sel', { ccs: [] });
   const chosen = new Set(sel.ccs || []), regs = new Set(sel.regs || []);
@@ -687,7 +698,7 @@ function viewStudy(live) {
   let terr = store.get('terr', false);
   const visible = c => terr || c.ind || c.un;
   const editing = store.get('editDeck', null) && decks().some(d => d.id === store.get('editDeck'));
-  app.innerHTML = `<h1 class="page-h">Study</h1><p class="mute" style="font-size:18px">Choose places, pick what to learn, then how you want to be tested</p>
+  app.innerHTML = `${studyTabs('custom')}<p class="mute" style="font-size:18px">Choose places, pick what to learn, then how you want to be tested</p>
   <div class="steps">
     <div class="card step"><h3><i>1</i>Choose places</h3>
       <div class="pick-search"><input type="search" id="ps" placeholder="Search a country or region to add, e.g. Texas, Bavaria, Kenya" aria-label="Search places to add"><div id="psr" class="psr"></div></div>
@@ -818,11 +829,11 @@ async function startSession(mode, ccs, kinds, deck, len = 20, ex = {}) {
 
 /* ================= SESSION ================= */
 function viewSession(live) {
-  const s = S.session; if (!s) return go('study');
+  const s = S.session; if (!s) return go('study-custom');
   if (s.i >= s.cards.length) return sessionEnd(s);
   const pct = Math.round(s.i / s.cards.length * 100);
   app.innerHTML = `<div class="sess"><div class="sess-top"><button class="btn sm" id="quit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg> Quit</button><div class="prog"><i style="width:${pct}%"></i></div><b class="small">${s.i + 1}/${s.cards.length}</b>${s.mode === 'game' ? `<span class="score">${s.right} correct</span>` : ''}</div><div id="sbody"></div></div>`;
-  $('#quit').onclick = () => go(s.deck ? 'deck-' + s.deck.id : 'study');
+  $('#quit').onclick = () => go(s.deck ? 'deck-' + s.deck.id : 'study-custom');
   ({ learn: learnCard, flash: flashCard, game: gameCard })[s.mode]($('#sbody'), s, live);
 }
 const nextCard = s => { s.i++; route(); };
@@ -998,7 +1009,7 @@ function sessionEnd(s) {
   const msg = s.mode === 'learn' ? `You went through ${n} place${n === 1 ? '' : 's'}.` : s.mode === 'game' ? `${s.right} / ${n} correct · best streak ${s.best} · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : `${n} cards reviewed`;
   app.innerHTML = `<div class="sess result"><div class="card"><div class="big">${s.mode === 'game' ? pct + '%' : '<svg class="ic bigic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>'}</div><h2>${s.mode === 'game' ? (pct >= 90 ? 'Brilliant!' : pct >= 70 ? 'Great work!' : pct >= 50 ? 'Good effort!' : 'Keep practicing!') : 'Session complete'}</h2><p class="mute" style="font-size:18px">${esc(msg)}</p>
   ${s.missed.length ? `<h3 style="margin:18px 0 8px">To review</h3><div class="list" style="text-align:left">${s.missed.map(c => `<a href="${c.cc ? '#country-' + c.cc.toLowerCase() : '#cards'}"><span>${esc(c.q)}</span><small>${esc(c.a)}</small></a>`).join('')}</div>` : ''}
-  <div class="row" style="justify-content:center;margin-top:20px">${s.missed.length ? '<button class="btn pri" id="retry">Retry missed</button>' : ''}<button class="btn sea" id="again">Play again</button>${s.mode === 'learn' ? '<button class="btn pri" id="toquiz">Now quiz me</button>' : ''}<a class="btn" href="${s.deck ? '#deck-' + s.deck.id : '#study'}">Done</a></div></div></div>`;
+  <div class="row" style="justify-content:center;margin-top:20px">${s.missed.length ? '<button class="btn pri" id="retry">Retry missed</button>' : ''}<button class="btn sea" id="again">Play again</button>${s.mode === 'learn' ? '<button class="btn pri" id="toquiz">Now quiz me</button>' : ''}<a class="btn" href="${s.deck ? '#deck-' + s.deck.id : '#study-custom'}">Done</a></div></div></div>`;
   $('#again').onclick = () => startSession(s.mode, s.ccs, s.kinds, s.deck, s.mode === 'learn' ? 0 : n, { regs: s.regs, gm: s.gm, t: s.tpq });
   if ($('#retry')) $('#retry').onclick = () => { S.session = { ...s, cards: shuffle(s.missed).map(c => ({ ...c, mode: null })), i: 0, right: 0, missed: [], streak: 0, best: 0, xp: 0, xpPaid: 0, t0: Date.now() }; route(); };
   if ($('#toquiz')) $('#toquiz').onclick = () => startSession('game', s.ccs, s.kinds.length ? s.kinds : ['cap', 'flag'], null, 20);
@@ -1415,7 +1426,7 @@ async function viewDeck(id, live) {
   if ($('#dl')) $('#dl').onclick = () => startSession('learn', d.ccs, d.kinds, d, 0);
   $('#ren').onclick = () => modal(`<h2>Rename deck</h2><input type="text" id="rn" value="${esc(d.name)}"><div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="rs">Save</button></div>`, close => { $('#rs').onclick = () => { upd(x => x.name = $('#rn').value.trim() || x.name); close(); route(); }; });
   $('#del').onclick = () => modal(`<h2>Delete “${esc(d.name)}”?</h2><p class="mute">Its cards and progress for this deck will be removed.</p><div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn" data-close>Keep it</button><button class="btn pri" id="dy">Delete</button></div>`, close => { $('#dy').onclick = () => { saveDecks(decks().filter(x => x.id !== id)); close(); go('cards'); }; });
-  if ($('#edit')) $('#edit').onclick = () => { store.set('sel', { ccs: d.ccs, regs: d.regs || [] }); store.set('kinds', d.kinds); store.set('editDeck', id); go('study'); };
+  if ($('#edit')) $('#edit').onclick = () => { store.set('sel', { ccs: d.ccs, regs: d.regs || [] }); store.set('kinds', d.kinds); store.set('editDeck', id); go('study-custom'); };
   if (d.type !== 'custom') return;
   const add = list => { upd(x => list.forEach(([f, b]) => x.cards.push({ id: newId(), f, b }))); route(); };
   $('#addf').onsubmit = e => { e.preventDefault(); const f = $('#cf1').value.trim(), b = $('#cf2').value.trim(); if (!f || !b) return toast('Fill in both sides'); add([[f, b]]); };

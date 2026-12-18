@@ -13,6 +13,7 @@ function addScript(name) {
 
 export async function loadLegacy() {
   if (started) return; started = true;
+  window.__lgBuild = V;
   const css = document.createElement('link');
   css.rel = 'stylesheet'; css.href = `${BASE}style.css?v=${V}`;
   document.head.appendChild(css);
