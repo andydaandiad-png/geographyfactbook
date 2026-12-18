@@ -140,6 +140,10 @@ Deno.serve(async (req) => {
     });
     const out = await r.json();
     if (!r.ok) return json({ error: `Claude API: ${out?.error?.message || r.status}` }, 502);
+    // record what this call cost (Claude Opus 5.5 list prices, USD per million tokens)
+    const u = out.usage || {};
+    const cost = ((u.input_tokens || 0) * 4 + (u.output_tokens || 0) * 20 + (u.cache_creation_input_tokens || 0) * 5 + (u.cache_read_input_tokens || 0) * 0.2) / 1e6;
+    await admin.from('api_spend').insert({ input_tokens: u.input_tokens || 0, output_tokens: u.output_tokens || 0, cache_write_tokens: u.cache_creation_input_tokens || 0, cache_read_tokens: u.cache_read_input_tokens || 0, cost });
     const results: any[] = [];
     const steps: { tool: string; label: string; result: string }[] = [];
     for (const block of out.content || []) {
@@ -152,7 +156,7 @@ Deno.serve(async (req) => {
     const next = [...messages, { role: 'assistant', content: out.content }];
     if (results.length) next.push({ role: 'user', content: results });
     const text = (out.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('\n');
-    return json({ messages: next, staged, steps, text, done: out.stop_reason !== 'tool_use', usage: out.usage });
+    return json({ messages: next, staged, steps, text, done: out.stop_reason !== 'tool_use', usage: out.usage, cost });
   } catch (e) {
     return json({ error: (e as Error).message }, 500);
   }

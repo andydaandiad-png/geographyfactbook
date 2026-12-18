@@ -17,15 +17,21 @@ export default function Accounts({ me }) {
   const [q, setQ] = useState('');
   const [who, setWho] = useState('all');
   const [error, setError] = useState('');
+  const [online, setOnline] = useState(new Set());
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.from('profiles').select(PROFILE_FIELDS).order('created_at', { ascending: true }).limit(1000);
     if (e) setError(e.message); else setRows(data);
   }, []);
   useEffect(() => { load(); }, [load]);
+  // signed-in accounts seen on the site in the last 2 minutes
+  useEffect(() => {
+    const check = () => supabase.rpc('online_accounts').then(({ data }) => { if (data) setOnline(new Set(data.map(r => r.user_id))); });
+    check(); const t = setInterval(check, 15000); return () => clearInterval(t);
+  }, []);
   const shown = rows
     .filter(r => r.username.includes(q.trim().toLowerCase()))
-    .filter(r => who === 'all' || (who === 'admins' ? r.is_admin : !r.is_admin))
-    .sort((a, b) => (b.id === me) - (a.id === me) || b.is_owner - a.is_owner || b.is_admin - a.is_admin);
+    .filter(r => who === 'all' || (who === 'online' ? online.has(r.id) : who === 'admins' ? r.is_admin : !r.is_admin))
+    .sort((a, b) => (b.id === me) - (a.id === me) || online.has(b.id) - online.has(a.id) || b.is_owner - a.is_owner || b.is_admin - a.is_admin);
   return (
     <Stack gap={3}>
       {error && <Banner status="error" title={error} />}
@@ -35,12 +41,14 @@ export default function Accounts({ me }) {
           <SegmentedControlItem value="all" label={`All ${rows.length}`} />
           <SegmentedControlItem value="admins" label={`Admins ${rows.filter(r => r.is_admin).length}`} />
           <SegmentedControlItem value="members" label="Members" />
+          <SegmentedControlItem value="online" label={`Online ${rows.filter(r => online.has(r.id)).length}`} />
         </SegmentedControl>
       </Stack>
       <Table idKey="id" density="balanced" hasHover data={shown} columns={[
         { key: 'username', header: 'Account', renderCell: r => (
           <Stack direction="horizontal" gap={2} vAlign="center">
             <Avatar src={r.avatar_url || undefined} name={r.username} size="sm" />
+            {online.has(r.id) && <span className="live-dot" role="img" aria-label="Online now" title="Online now" />}
             <VerifiedName profile={r} weight="medium" />
             {r.id === me && <Text color="secondary" size="sm">(you)</Text>}
           </Stack>) },

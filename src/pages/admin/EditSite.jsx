@@ -6,6 +6,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Markdown } from '@astryxdesign/core/Markdown';
+import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { ChatMessageList, ChatMessage, ChatMessageBubble, ChatSystemMessage, ChatComposer } from '@astryxdesign/core/Chat';
 import { supabase } from '../../lib/supabase.js';
 
@@ -35,6 +36,16 @@ export default function EditSite() {
   const [tokens, setTokens] = useState(init?.tokens || { in: 0, out: 0 });
   const [undoArm, setUndoArm] = useState(false);
   const stop = useRef(false);
+  const [credit, setCredit] = useState(null);
+  const [newBal, setNewBal] = useState(null);
+  const [editBal, setEditBal] = useState(false);
+  const loadCredit = () => supabase.rpc('api_credit').then(({ data }) => { if (data) setCredit(data); });
+  useEffect(() => { loadCredit(); }, []);
+  async function saveBalance() {
+    if (newBal == null) return;
+    const { error } = await supabase.rpc('set_api_balance', { amount: newBal });
+    if (error) setNote({ status: 'error', title: 'Couldn\'t save', text: error.message }); else { setEditBal(false); loadCredit(); }
+  }
   useEffect(() => { save({ messages, staged, log, title, tokens }); }, [messages, staged, log, title, tokens]);
   useEffect(() => { call({ action: 'status' }).then(r => { if (r?.setup) setSetup(r.missing); }); }, []);
 
@@ -60,7 +71,7 @@ export default function EditSite() {
       if (i === MAX_STEPS - 1) add({ from: 'note', text: 'Paused after many steps to save credit. Say "keep going" to continue.' });
     }
     if (stop.current) add({ from: 'note', text: 'Stopped.' });
-    setBusy(false);
+    setBusy(false); loadCredit();
   }
 
   async function publish() {
@@ -88,6 +99,28 @@ export default function EditSite() {
 
   return (
     <Stack gap={4}>
+      <Card>
+        <Stack gap={2}>
+          <Text color="secondary" size="sm">Claude API credit left</Text>
+          {credit?.balance != null && !editBal ? (
+            <Stack direction="horizontal" gap={3} vAlign="center" wrap="wrap">
+              <Heading level={2} className="stat-num">${Math.max(0, credit.remaining).toFixed(2)}</Heading>
+              <Text color="secondary" size="sm">${Number(credit.spentSince).toFixed(2)} used since you set ${Number(credit.balance).toFixed(2)} on {new Date(credit.setAt).toLocaleDateString()}</Text>
+              <Button size="sm" variant="tertiary" label="Update balance" onClick={() => { setNewBal(Number(credit.remaining.toFixed(2))); setEditBal(true); }} />
+            </Stack>
+          ) : (
+            <Stack gap={2}>
+              <Text size="sm">Enter the balance shown on your <a href="https://platform.claude.com/spending/billing" target="_blank" rel="noreferrer">billing page</a>. Every edit's cost is taken off it.</Text>
+              <Stack direction="horizontal" gap={2} vAlign="end" wrap="wrap">
+                <NumberInput label="Balance in dollars" value={newBal} onChange={setNewBal} min={0} step={0.01} width={180} />
+                <Button variant="primary" label="Save" isDisabled={newBal == null} onClick={saveBalance} />
+                {editBal && <Button variant="tertiary" label="Cancel" onClick={() => setEditBal(false)} />}
+              </Stack>
+            </Stack>
+          )}
+          <Text color="secondary" size="sm">An estimate from list prices. Your billing page has the exact amount.</Text>
+        </Stack>
+      </Card>
       <Text color="secondary">Describe a change to the site in plain words. It finds the right files and makes the edit, then you review and publish. Only you can see this tab.</Text>
       {note && <Banner status={note.status} title={note.title} description={note.text} />}
       <Card padding={0} className="ask-chat">
@@ -117,7 +150,7 @@ export default function EditSite() {
             <Button variant="secondary" label="Discard and start over" isDisabled={busy || (!files.length && !log.length)} onClick={clear} />
             <Button variant="tertiary" label={undoArm ? 'Click again to undo the last published change' : 'Undo last published change'} isDisabled={busy} onClick={undo} />
           </Stack>
-          <Text color="secondary" size="sm">Used this session: {tokens.in.toLocaleString()} tokens read, {tokens.out.toLocaleString()} written. Your remaining credit is on console.anthropic.com. Starting over after each change keeps it cheaper.</Text>
+          <Text color="secondary" size="sm">Used this session: {tokens.in.toLocaleString()} tokens read, {tokens.out.toLocaleString()} written. Starting over after each change keeps it cheaper.</Text>
         </Stack>
       </Card>
     </Stack>
