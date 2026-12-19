@@ -126,7 +126,7 @@ function ccFocus(ccs) { // projection fitting a set of countries by their center
   if (pts.length === 1) { const f = D.f50cc[ccs[0]] || D.f110.find(x => x.cc === ccs[0]); return focusProj(f ? mainland(f) : { type: 'Point', coordinates: pts[0] }, f ? d3.geoCentroid(mainland(f)) : pts[0], 30); }
   return focusProj({ type: 'MultiPoint', coordinates: pts }, ctr, 46, 8, .45);
 }
-const contFill = f => { const c = D.cc[f.cc]; return c ? contByName[c.cont]?.color + '45' : null; };
+const contFill = () => null;
 
 /* ================= router ================= */
 const S = { session: null, free: null, ask: [] };
@@ -145,7 +145,7 @@ function route() {
   location.hash = 'home';
 }
 function setNav(h) {
-  const top = h.startsWith('admin') ? 'admin' : h === 'ask' ? 'ask' : h === 'account' ? '' : h.startsWith('study') || h === 'session' ? 'study' : h.startsWith('cards') || h.startsWith('deck') ? 'cards' : h === 'home' ? 'home' : 'explore';
+  const top = h.startsWith('admin') ? 'admin' : h === 'ask' ? 'ask' : h === 'account' || h === 'locker' ? '' : h.startsWith('study') || h === 'session' ? 'study' : h.startsWith('cards') || h.startsWith('deck') ? 'cards' : h === 'home' ? 'home' : 'explore';
   $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === top));
 }
 const go = h => { if (location.hash.slice(1) === h) route(); else location.hash = h; };
@@ -196,7 +196,7 @@ function searchIdx(q, n = 12, ty = 'all') {
     items = searchIdx(v, ty === 'all' ? 12 : 30, ty);
     const chips = `<div class="sfilt" role="group" aria-label="Search in">${FILTERS.map(([k, n]) => `<button type="button" data-ty="${k}" class="${k === ty ? 'on' : ''}" aria-pressed="${k === ty}">${n}</button>`).join('')}</div>`;
     box.innerHTML = chips + items.map((x, i) => `<a href="#${esc(x.h)}" data-i="${i}" class="${i === sel ? 'sel' : ''}" role="option">${x.cc ? flag(x.cc, 28, 21) : x.dot ? `<span class="dot" style="background:${x.dot}"></span>` : '<span class="dot" style="background:var(--sea)"></span>'}<span>${esc(x.t)}</span><small>${esc(x.k)}</small></a>`).join('');
-    if (!items.length) box.innerHTML = chips + `<p class="mute small" style="padding:10px 14px;margin:0">No ${ty === 'all' ? 'places' : FILTERS.find(f => f[0] === ty)[1].toLowerCase()} match “${esc(v)}”${IDX && IDX.length < 2000 ? ' yet – still loading states and cities' : ''}</p>`;
+    if (!items.length) box.innerHTML = chips + `<p class="mute small" style="padding:12px 14px;margin:0">No ${ty === 'all' ? 'places' : FILTERS.find(f => f[0] === ty)[1].toLowerCase()} match “${esc(v)}”${IDX && IDX.length < 2000 ? ' yet – still loading states and cities' : ''}</p>`;
     box.classList.add('show');
   };
   q.addEventListener('focus', () => { buildIndex().then(() => { if (q.value) render(); }); if (q.value) render(); });
@@ -293,7 +293,7 @@ let PAGE_PICS = null; // { pics, take(topicRegex) } for the current page
 const photoFig = (p, i, cls = '') => `<button class="wk-ph ${cls}" data-pi="${i}" aria-label="${esc(p.caption || 'Photo')}"><img src="${p.src}" alt="${esc(p.caption)}" loading="lazy" decoding="async">${p.caption ? `<span class="wk-cap">${esc(p.caption.length > 110 ? p.caption.slice(0, 105).replace(/\s\S*$/, '') + '…' : p.caption)}</span>` : ''}</button>`;
 const photoRow = (list, all) => list.length ? `<div class="wk-row n${Math.min(list.length, 3)}">${list.map(p => photoFig(p, all.indexOf(p))).join('')}</div>` : '';
 function openPhoto(pics, i, label) {
-  const show = () => { const p = pics[i]; return `<figure class="wk-lb"><img src="${p.big}" alt="${esc(p.caption)}"><figcaption>${esc(p.caption || label)}<br><a href="${p.file}" target="_blank" rel="noopener">Photo source, author and license</a></figcaption><div class="row" style="justify-content:space-between;margin-top:12px"><button class="btn" data-nav="-1">← Previous</button><span class="mute small">${i + 1} / ${pics.length}</span><button class="btn" data-nav="1">Next →</button></div></figure>`; };
+  const show = () => { const p = pics[i]; return `<figure class="wk-lb"><img src="${p.big}" alt="${esc(p.caption)}"><figcaption>${esc(p.caption || label)}<br><a href="${p.file}" target="_blank" rel="noopener">Photo source, author and license</a></figcaption><div class="row" style="justify-content:space-between;margin-top:12px"><button class="btn" data-nav="-1">Previous</button><span class="mute small">${i + 1} / ${pics.length}</span><button class="btn" data-nav="1">Next →</button></div></figure>`; };
   modal(show(), () => { const box = $('#modalc'); box.classList.add('wide'); box.onclick = ev => { const n = ev.target.closest('[data-nav]'); if (!n) return; i = (i + +n.dataset.nav + pics.length) % pics.length; box.querySelector('.wk-lb').outerHTML = show(); }; });
 }
 // Puts the page's remaining photos next to the matching "All facts" sections.
@@ -409,7 +409,7 @@ function viewHome(live) {
     </div>
   </section>
   <section class="sec"><div class="row"><h2>Place of the day</h2></div>
-    <a class="card potd tilt" href="#country-${potd.cc.toLowerCase()}" style="text-decoration:none;color:inherit">${flag(potd.cc, 120, 90)}<div><h3 style="font-size:24px">${esc(potd.name)}</h3><div class="mute">${esc(potd.sub)} · capital ${esc(potd.cap[0] || '—')} · ${fmt(potd.pop)} people</div><div class="small" id="potdfact" style="margin-top:6px"></div></div><span class="btn sea">Open guide</span></a>
+    <a class="card potd tilt" href="#country-${potd.cc.toLowerCase()}" style="text-decoration:none;color:inherit">${flag(potd.cc, 120, 90)}<div><h3 style="font-size:24px">${esc(potd.name)}</h3><div class="mute">${esc(potd.sub)} · capital ${esc(potd.cap[0] || '—')} · ${fmt(potd.pop)} people</div><div class="small" id="potdfact" style="margin-top:8px"></div></div><span class="btn sea">Open guide</span></a>
   </section>
   <section class="sec"><div class="row"><h2>Continents</h2><a class="more" href="#explore">World map</a></div>
     <div class="grid">${CONT.map(c => `<a class="card cont-card tilt" href="#continent-${c.id}"><div class="sw" data-cont="${c.id}" style="background:var(--sea-soft)"></div><div class="t"><h3>${esc(c.name)}</h3><div class="mute small">${esc(c.stats.Countries)} · ${esc(c.stats.Area)}</div></div></a>`).join('')}</div>
@@ -423,13 +423,14 @@ function viewHome(live) {
     mapBox(el, { feats: D.f110, proj: (W, H) => d3.geoOrthographic().rotate(c.rot).fitExtent([[10, 8], [W - 10, H - 8]], { type: 'Sphere' }).clipAngle(90), fill: f => D.cc[f.cc]?.cont === c.name ? c.color + '99' : null, label: c.name });
   }
 }
+const BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><svg class="lucide lucide-arrow-left" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" > <path d="m12 19-7-7 7-7"/> <path d="M19 12H5"/></svg>';
 const ICON = {
-  map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>',
-  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/></svg>',
-  cards: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg>',
-  guide: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
-  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
-  spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>'
+  map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><svg class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/> <path d="M15 5.764v15"/> <path d="M9 3.236v15"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><svg class="lucide lucide-book-open" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 5v16"/> <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>',
+  cards: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><svg class="lucide lucide-layers" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" > <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>',
+  guide: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><svg class="lucide lucide-compass" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="12" r="10"/> <path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><svg class="lucide lucide-map-pin" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" > <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/> <circle cx="12" cy="10" r="3"/></svg>',
+  spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><svg class="lucide lucide-lightbulb" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" > <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/> <path d="M9 18h6"/> <path d="M10 22h4"/></svg>'
 };
 function globe(el, live) {
   const svg = d3.select(el).append('svg').attr('aria-label', 'Spinning globe');
@@ -463,10 +464,10 @@ function globe(el, live) {
 function viewExplore(live) {
   app.innerHTML = `<h1>Explore the world</h1><p class="mute" style="font-size:18px">Click any country on the map, or pick a continent. Scroll or pinch to zoom.</p>
   <div class="legend">${CONT.map(c => `<a href="#continent-${c.id}"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</a>`).join('')}</div>
-  <div class="fig explore-map" id="emap"><div class="zoomctl"><button aria-label="Zoom in" id="zin">+</button><button aria-label="Zoom out" id="zout">−</button><button aria-label="Reset zoom" id="zr"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></svg></button></div></div>
-  <section class="sec"><h2 style="margin-bottom:14px">Continents &amp; oceans</h2><div class="row">${CONT.map(c => `<a class="chip" href="#continent-${c.id}"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</a>`).join('')}<a class="chip" href="#oceans">Oceans</a></div></section>
+  <div class="fig explore-map" id="emap"><div class="zoomctl"><button aria-label="Zoom in" id="zin">+</button><button aria-label="Zoom out" id="zout">−</button><button aria-label="Reset zoom" id="zr"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></svg></button></div></div>
+  <section class="sec"><h2 style="margin-bottom:16px">Continents &amp; oceans</h2><div class="row">${CONT.map(c => `<a class="chip" href="#continent-${c.id}"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</a>`).join('')}<a class="chip" href="#oceans">Oceans</a></div></section>
   <section class="sec"><div class="row"><h2>All countries &amp; territories</h2><span class="mute small" id="ccount"></span></div>
-    <div class="row" style="margin-bottom:12px"><input type="search" id="cf" placeholder="Filter by name or capital" style="max-width:340px" aria-label="Filter countries"><div class="row" id="cchips"><button class="chip on" data-c="">All</button>${CONT.map(c => `<button class="chip" data-c="${esc(c.name)}">${esc(c.name)}</button>`).join('')}</div></div>
+    <div class="row" style="margin-bottom:12px"><input type="search" id="cf" placeholder="Filter countries" style="max-width:340px" aria-label="Filter countries"><div class="row" id="cchips"><button class="chip on" data-c="">All</button>${CONT.map(c => `<button class="chip" data-c="${esc(c.name)}">${esc(c.name)}</button>`).join('')}</div></div>
     <div class="cgrid" id="clist"></div></section>`;
   const m = mapBox($('#emap'), { feats: D.f110, proj: worldProj, fill: contFill, onClick: cc => go('country-' + cc.toLowerCase()), zoom: true, label: 'World map' });
   $('#zin').onclick = () => m.zoomBy(1.6); $('#zout').onclick = () => m.zoomBy(1 / 1.6); $('#zr').onclick = () => m.reset();
@@ -501,10 +502,10 @@ function viewContinent(id, live) {
   wikiBlock($('#cwiki'), { query: c.name + ' continent', exact: c.name === 'Oceania' ? 'Oceania' : c.name, label: c.name }, live);
   sections($('#ctabs'), [
     ...c.info.map(([t, items]) => [t, el => el.innerHTML = deepItems(items)]),
-    [`Countries (${ctry.length})`, el => el.innerHTML = subs.map(s => `<h3 style="margin:18px 0 10px">${esc(s)}</h3><div class="cgrid">${ctry.filter(x => x.sub === s).map(x => `<a class="ccard" href="#country-${x.cc.toLowerCase()}">${flag(x.cc)}<div><b>${esc(x.name)}</b><small>${esc(x.cap[0] || '—')}${x.ind ? '' : ' · territory'}</small></div></a>`).join('')}</div>`).join('')],
+    [`Countries (${ctry.length})`, el => el.innerHTML = subs.map(s => `<h3 style="margin:20px 0 10px">${esc(s)}</h3><div class="cgrid">${ctry.filter(x => x.sub === s).map(x => `<a class="ccard" href="#country-${x.cc.toLowerCase()}">${flag(x.cc)}<div><b>${esc(x.name)}</b><small>${esc(x.cap[0] || '—')}${x.ind ? '' : ' · territory'}</small></div></a>`).join('')}</div>`).join('')],
     ['Rankings', el => {
       const top = (k, f, n = 8) => ctry.filter(x => x[k]).sort((a, b) => b[k] - a[k]).slice(0, n).map((x, i) => `<a href="#country-${x.cc.toLowerCase()}"><span>${i + 1}. ${esc(x.name)}</span><small>${f(x[k])}</small></a>`).join('');
-      el.innerHTML = `<div class="grid"><div><h3 style="margin-bottom:10px">Largest by area</h3><div class="list" style="grid-template-columns:1fr">${top('area', v => fmt(Math.round(v)) + ' km²')}</div></div><div><h3 style="margin-bottom:10px">Most people</h3><div class="list" style="grid-template-columns:1fr">${top('pop', fmt)}</div></div></div>`;
+      el.innerHTML = `<div class="grid"><div><h3 style="margin-bottom:12px">Largest by area</h3><div class="list" style="grid-template-columns:1fr">${top('area', v => fmt(Math.round(v)) + ' km²')}</div></div><div><h3 style="margin-bottom:12px">Most people</h3><div class="list" style="grid-template-columns:1fr">${top('pop', fmt)}</div></div></div>`;
     }]
   ]);
   askBox($('#cask'), c.name, c.intro, live);
@@ -611,7 +612,7 @@ async function viewOcean(id, live) {
 /* ================= CARDS / SRS ================= */
 const KINDS = [
   ['cap', 'Capital', 'What is the capital of France?'],
-  ['capr', 'Capital → Country', 'Paris is the capital of…?'],
+  ['capr', 'Capital to country', 'Paris is the capital of…?'],
   ['flag', 'Flag', 'Whose flag is this?'],
   ['map', 'Location on the map', 'Which country is highlighted?'],
   ['region', 'World region', 'Which part of the world is Peru in?'],
@@ -624,7 +625,7 @@ const RKINDS = [
   ['rloc', 'Where is it?', 'Name the region marked on the map'],
   ['rcountry', 'Which country?', 'Bavaria is in which country?']
 ];
-const kindName = Object.fromEntries([...KINDS, ...RKINDS, ['state', 'State → Country']].map(k => [k[0], k[1]]));
+const kindName = Object.fromEntries([...KINDS, ...RKINDS, ['state', 'State to country']].map(k => [k[0], k[1]]));
 const MODES = [
   ['mc', 'Multiple choice', 'Pick from 4 answers'],
   ['write', 'Write it out', 'Type the answer'],
@@ -701,7 +702,7 @@ function viewStudy(live) {
   app.innerHTML = `${studyTabs('custom')}<p class="mute" style="font-size:18px">Choose places, pick what to learn, then how you want to be tested</p>
   <div class="steps">
     <div class="card step"><h3><i>1</i>Choose places</h3>
-      <div class="pick-search"><input type="search" id="ps" placeholder="Search a country or region to add, e.g. Texas, Bavaria, Kenya" aria-label="Search places to add"><div id="psr" class="psr"></div></div>
+      <div class="pick-search"><input type="search" id="ps" placeholder="Add a place" aria-label="Search places to add"><div id="psr" class="psr"></div></div>
       <div class="row" style="margin:12px 0"><button class="chip" id="all">Whole world</button><button class="chip" id="none">Clear all</button><label class="chip"><input type="checkbox" id="terr" ${terr ? 'checked' : ''}> Include territories</label><span class="mute small" id="selsum"></span></div>
       <div class="tree" id="tree"></div></div>
     <div class="card step"><h3><i>2</i>What to learn</h3>
@@ -710,7 +711,7 @@ function viewStudy(live) {
     <div class="card step"><h3><i>3</i>How to study</h3>
       <div class="seg" id="mode">${[['game', 'Game', 'Get quizzed and scored'], ['flash', 'Flashcards', 'Flip cards, spaced repetition'], ['learn', 'Learn', 'Read a fact page for each country']].map(([v, n, ex]) => `<button class="${cfg.mode === v ? 'on' : ''}" data-v="${v}"><b>${n}</b><small>${ex}</small></button>`).join('')}</div>
       <div id="gameopts">
-        <p class="f" style="margin-top:18px">Game modes <span class="mute small">(pick as many as you like – they mix together)</span></p>
+        <p class="f" style="margin-top:20px">Game modes <span class="mute small">(pick as many as you like – they mix together)</span></p>
         <div class="row" id="gm">${MODES.map(([v, n, ex]) => `<button class="chip ${cfg.gm.includes(v) ? 'on' : ''}" data-v="${v}" title="${esc(ex)}">${esc(n)}</button>`).join('')}</div>
         <div class="grid2">
           <div><p class="f">Number of questions</p><div class="row" id="qn">${[10, 20, 50, 0].map(v => `<button class="chip ${cfg.n === v ? 'on' : ''}" data-v="${v}">${v || 'All'}</button>`).join('')}<input type="number" id="qnc" min="1" max="999" placeholder="Custom" class="numin" value="${[10, 20, 50, 0].includes(cfg.n) ? '' : cfg.n}" aria-label="Custom number of questions"></div></div>
@@ -878,9 +879,9 @@ function learnCard(el, s, live) {
   el.innerHTML = `<div class="learn"><div class="lc"><div class="lh">${flag(c.cc, 110, 82)}<div><h2>${esc(c.name)}</h2><div class="mute">${esc(c.sub)} · ${esc(c.cont)}</div></div></div>
   <div class="lb"><div class="fig" id="lmap" style="min-height:220px;border-radius:12px;overflow:hidden"></div>
   <div class="kv">${factBox('Capital', esc(c.cap.join(', ') || '—'))}${factBox('Population', fmt(c.pop))}${factBox('Languages', esc(c.lang.slice(0, 3).join(', ') || '—'))}${factBox('Currency', esc(c.cur[0] || '—'))}${factBox('Highest point', esc((c.hi || '—').replace(/\s*\(.*\)$/, '')))}${factBox('Neighbors', esc(c.borders.length ? c.borders.map(b => D.c3[b]?.name).filter(Boolean).slice(0, 5).join(', ') : 'None (island or coast)'))}</div>
-  ${bits.map(b => `<div><h3 style="font-size:16px;margin-bottom:2px">${esc(b[0])}</h3><div class="md">${md(b[1])}</div></div>`).join('')}
-  <a href="#country-${c.cc.toLowerCase()}">Open the full guide to ${esc(c.name)} →</a></div></div>
-  <div class="row" style="justify-content:space-between;margin-top:16px"><button class="btn" id="prev" ${s.i ? '' : 'disabled'}>← Previous</button><button class="btn pri" id="next">${s.i + 1 < s.cards.length ? 'Next →' : 'Finish'}</button></div>
+  ${bits.map(b => `<div><h3 style="font-size:16px;margin-bottom:4px">${esc(b[0])}</h3><div class="md">${md(b[1])}</div></div>`).join('')}
+  <a href="#country-${c.cc.toLowerCase()}">Open the full guide to ${esc(c.name)}</a></div></div>
+  <div class="row" style="justify-content:space-between;margin-top:16px"><button class="btn" id="prev" ${s.i ? '' : 'disabled'}>Previous</button><button class="btn pri" id="next">${s.i + 1 < s.cards.length ? 'Next →' : 'Finish'}</button></div>
   ${s.kinds.length && s.cards.length > 1 ? '' : ''}</div>`;
   miniMap($('#lmap'), c.cc);
   $('#prev').onclick = () => { s.i--; route(); };
@@ -895,7 +896,7 @@ function flashCard(el, s, live) {
   el.innerHTML = `<div class="flip" id="fc" tabindex="0" role="button" aria-label="Flip card"><div class="in"><div class="face">${frontHTML(card, 'fmap')}<span class="mute small">Click or press Space to flip</span></div>
   <div class="face back"><span class="lab">Answer</span><div class="q">${esc(card.a)}</div>${card.cc ? `<div class="row" style="justify-content:center">${flag(card.cc, 48, 36)}<b>${esc(D.cc[card.cc].name)}</b></div><a href="#country-${card.cc.toLowerCase()}" class="small">Read more about ${esc(D.cc[card.cc].name)}</a>` : ''}</div></div></div>
   <div class="rate" id="rate" style="visibility:hidden">${['Again', 'Hard', 'Good', 'Easy'].map((t, i) => `<button class="btn" data-r="${i}">${t}<small>${lbl(nb(i))}</small></button>`).join('')}</div>
-  <p class="mute small" style="text-align:center">Keys: Space flip · 1 Again · 2 Hard · 3 Good · 4 Easy</p>`;
+  <p class="mute small keys">Keys: <kbd>Space</kbd> flip, <kbd>1</kbd> again, <kbd>2</kbd> hard, <kbd>3</kbd> good, <kbd>4</kbd> easy</p>`;
   paintFront(card, 'fmap');
   const fc = $('#fc');
   const flip = () => { fc.classList.toggle('on'); $('#rate').style.visibility = 'visible'; };
@@ -948,7 +949,7 @@ function gameCard(el, s, live) {
     if (ok) { s.right++; s.streak++; s.best = Math.max(s.best, s.streak); s.xp = (s.xp || 0) + 3; } else { s.missed.push(card); s.streak = 0; }
     if (card.id) srsRate(card.id, ok ? 2 : 0);
     const fb = $('#fb'); fb.className = 'fb ' + (ok ? 'ok' : 'no');
-    fb.innerHTML = ok ? `Correct!${s.streak > 2 ? ` <span class="streak">${s.streak} in a row</span>` : ''}` : `${how === 'time' ? 'Out of time! ' : ''}The answer is <b>${esc(card.a)}</b>`;
+    fb.innerHTML = ok ? `Correct!${s.streak > 2 ? ` <span class="streak">${s.streak} in a row</span>` : ''}` : `${how === 'time' ? 'Out of time. ' : ''}The answer is <b>${esc(card.a)}</b>`;
     $$('#gbody input, #gbody button.opt').forEach(x => x.disabled = true);
     $('#qnext').hidden = false; $('#qnext').focus();
     $('.score') && ($('.score').textContent = s.right + ' correct');
@@ -968,7 +969,7 @@ function gameCard(el, s, live) {
     const key = e => { if (/^[1-4]$/.test(e.key) && !e.target.closest('input')) $$('.opt', body)[+e.key - 1]?.click(); };
     document.addEventListener('keydown', key); onClean(() => document.removeEventListener('keydown', key));
   } else if (mode === 'write') {
-    body.innerHTML = frontHTML(card, 'gmap') + `<form class="wform" id="wf"><input type="text" id="wa" autocomplete="off" spellcheck="false" placeholder="Type your answer" aria-label="Your answer"><button class="btn pri">Check</button></form><button class="more" id="skip" type="button">I don't know</button>`;
+    body.innerHTML = frontHTML(card, 'gmap') + `<form class="wform" id="wf"><input type="text" id="wa" autocomplete="off" spellcheck="false" placeholder="Your answer" aria-label="Your answer"><button class="btn pri">Check</button></form><button class="more" id="skip" type="button">I don't know</button>`;
     paintFront(card, 'gmap'); setTimeout(() => $('#wa')?.focus(), 50);
     $('#wf').onsubmit = e => { e.preventDefault(); if (done) return; const v = $('#wa').value; if (!v.trim()) return; const ok = checkTyped(v, card); $('#wa').classList.add(ok ? 'ok' : 'no'); finish(ok); };
     $('#skip').onclick = () => finish(false);
@@ -1007,8 +1008,8 @@ function sessionEnd(s) {
   const n = s.cards.length, secs = Math.round((Date.now() - s.t0) / 1000);
   const pct = s.mode === 'game' ? Math.round(s.right / n * 100) : 100;
   const msg = s.mode === 'learn' ? `You went through ${n} place${n === 1 ? '' : 's'}.` : s.mode === 'game' ? `${s.right} / ${n} correct · best streak ${s.best} · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : `${n} cards reviewed`;
-  app.innerHTML = `<div class="sess result"><div class="card"><div class="big">${s.mode === 'game' ? pct + '%' : '<svg class="ic bigic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>'}</div><h2>${s.mode === 'game' ? (pct >= 90 ? 'Brilliant!' : pct >= 70 ? 'Great work!' : pct >= 50 ? 'Good effort!' : 'Keep practicing!') : 'Session complete'}</h2><p class="mute" style="font-size:18px">${esc(msg)}</p>
-  ${s.missed.length ? `<h3 style="margin:18px 0 8px">To review</h3><div class="list" style="text-align:left">${s.missed.map(c => `<a href="${c.cc ? '#country-' + c.cc.toLowerCase() : '#cards'}"><span>${esc(c.q)}</span><small>${esc(c.a)}</small></a>`).join('')}</div>` : ''}
+  app.innerHTML = `<div class="sess result"><div class="card"><div class="big">${s.mode === 'game' ? pct + '%' : '<svg class="ic bigic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>'}</div><h2>${s.mode === 'game' ? (pct >= 90 ? 'Excellent work' : pct >= 70 ? 'Great work' : pct >= 50 ? 'Good effort' : 'Keep practicing') : 'Session complete'}</h2><p class="mute" style="font-size:18px">${esc(msg)}</p>
+  ${s.missed.length ? `<h3 style="margin:20px 0 8px">To review</h3><div class="list" style="text-align:left">${s.missed.map(c => `<a href="${c.cc ? '#country-' + c.cc.toLowerCase() : '#cards'}"><span>${esc(c.q)}</span><small>${esc(c.a)}</small></a>`).join('')}</div>` : ''}
   <div class="row" style="justify-content:center;margin-top:20px">${s.missed.length ? '<button class="btn pri" id="retry">Retry missed</button>' : ''}<button class="btn sea" id="again">Play again</button>${s.mode === 'learn' ? '<button class="btn pri" id="toquiz">Now quiz me</button>' : ''}<a class="btn" href="${s.deck ? '#deck-' + s.deck.id : '#study-custom'}">Done</a></div></div></div>`;
   $('#again').onclick = () => startSession(s.mode, s.ccs, s.kinds, s.deck, s.mode === 'learn' ? 0 : n, { regs: s.regs, gm: s.gm, t: s.tpq });
   if ($('#retry')) $('#retry').onclick = () => { S.session = { ...s, cards: shuffle(s.missed).map(c => ({ ...c, mode: null })), i: 0, right: 0, missed: [], streak: 0, best: 0, xp: 0, xpPaid: 0, t0: Date.now() }; route(); };
@@ -1086,21 +1087,21 @@ async function viewLearnCountry(code, live) {
   const nb = (c.borders || []).map(x => D.c3[x]).filter(Boolean);
   const region = D.list.filter(x => x.sub === c.sub && x !== c), contL = D.list.filter(x => x.cont === c.cont);
   const pool = [...new Set([...nb, ...region, ...contL])];
-  const secs = [{ title: 'Map, flag and key facts', html: `<div class="row" style="gap:18px;align-items:center">${flag(c.cc, 150, 112)}<div class="facts" style="flex:1 1 300px;margin:0">${factBox('Capital', esc(c.cap.join(', ') || '—'))}${factBox('Population', fmt(c.pop))}${factBox('Area', c.area ? fmt(Math.round(c.area)) + ' km²' : '—')}${factBox('Region', esc(c.cont + ' · ' + c.sub))}${factBox('Languages', esc(c.lang.join(', ') || '—'))}${factBox('Currency', esc(c.cur.join(', ') || '—'))}</div></div>`, qs: () => buildChecks([c], pool, 'overview flag', 6) }];
+  const secs = [{ title: 'Map, flag and key facts', html: `<div class="row" style="gap:20px;align-items:center">${flag(c.cc, 150, 112)}<div class="facts" style="flex:1 1 300px;margin:0">${factBox('Capital', esc(c.cap.join(', ') || '—'))}${factBox('Population', fmt(c.pop))}${factBox('Area', c.area ? fmt(Math.round(c.area)) + ' km²' : '—')}${factBox('Region', esc(c.cont + ' · ' + c.sub))}${factBox('Languages', esc(c.lang.join(', ') || '—'))}${factBox('Currency', esc(c.cur.join(', ') || '—'))}</div></div>`, qs: () => buildChecks([c], pool, 'overview flag', 6) }];
   for (const [t, items] of info) secs.push({ title: t, html: items.slice(0, 8).map(([l, x]) => `<div class="item"><h3>${md(l)}</h3><div class="md">${paras(x.length > 1400 ? x.slice(0, 1200).replace(/\s\S*$/, '') + '…' : x)}</div></div>`).join('') + (items.length > 8 ? `<p class="mute small">${items.length - 8} more facts on the <a href="#info-${code}">full information page</a>.</p>` : ''), qs: () => buildChecks([c], pool, t, 6) });
   secs.push({ title: 'Neighbors', html: nb.length ? `<p>${esc(c.name)} shares a land border with ${nb.length} countr${nb.length === 1 ? 'y' : 'ies'}.</p><div class="list">${nb.map(x => `<a href="#country-${x.cc.toLowerCase()}">${flag(x.cc, 32, 24)}<span>${esc(x.name)}</span><small>${esc(x.cap[0] || '')}</small></a>`).join('')}</div>` : `<p>${esc(c.name)} has no land borders: it is surrounded by water. Its closest neighbors in ${esc(c.sub)} are listed in the next section.</p>`, qs: () => buildChecks(nb.length ? nb : region.slice(0, 4), pool, 'neighbors', 6) });
   const addRegion = () => secs.push({ title: `The region: ${c.sub}`, html: `<p>${esc(c.name)} is one of ${region.length + 1} countries and territories in ${esc(c.sub)}.</p><div class="list">${region.slice(0, 30).map(x => `<a href="#country-${x.cc.toLowerCase()}">${flag(x.cc, 32, 24)}<span>${esc(x.name)}</span><small>${esc(x.cap[0] || '')}</small></a>`).join('')}</div>`, qs: () => buildChecks(pick(region, 4), pool, 'region', 6) });
-  const addCont = () => secs.push({ title: `The continent: ${c.cont}`, html: `<p>${md(cont.intro)}</p><div class="facts">${Object.entries(cont.stats).slice(0, 6).map(([k, v]) => factBox(k, esc(v))).join('')}</div><p><a href="#learnc-${cont.id}">Learn all of ${esc(cont.name)} in sections →</a></p>`, qs: () => buildChecks(pick(contL, 4), contL, 'continent', 7) });
+  const addCont = () => secs.push({ title: `The continent: ${c.cont}`, html: `<p>${md(cont.intro)}</p><div class="facts">${Object.entries(cont.stats).slice(0, 6).map(([k, v]) => factBox(k, esc(v))).join('')}</div><p><a href="#learnc-${cont.id}">Learn all of ${esc(cont.name)} in sections</a></p>`, qs: () => buildChecks(pick(contL, 4), contL, 'continent', 7) });
   addRegion(); addCont();
   let extra = 0; while (secs.length < SEC_MIN) { const sample = pick(pool, 3); extra++; secs.push({ title: `Practice round ${extra}: places near ${c.name}`, html: `<div class="list">${sample.map(x => `<a href="#country-${x.cc.toLowerCase()}">${flag(x.cc, 32, 24)}<span>${esc(x.name)}</span><small>${esc(x.cap[0] || '')} · ${fmt(x.pop)} people</small></a>`).join('')}</div>`, qs: () => buildChecks(sample, pool, 'any', 7) }); }
-  sectionPage('c:' + c.cc, `<div class="crumbs"><a href="#explore">Explore</a> › <a href="#continent-${cont.id}">${esc(c.cont)}</a> › <a href="#country-${code}">${esc(c.name)}</a> › Learn in sections</div><div class="row info-head">${flag(c.cc, 72, 54)}<div style="flex:1 1 240px"><h1 class="page-h">Learn ${esc(c.name)}</h1><p class="mute" style="margin:0">${secs.length} sections, each with a short check. Earn XP for every section you finish.</p></div><a class="btn" href="#country-${code}">← Back to guide</a></div>`, secs, live);
+  sectionPage('c:' + c.cc, `<div class="crumbs"><a href="#explore">Explore</a> › <a href="#continent-${cont.id}">${esc(c.cont)}</a> › <a href="#country-${code}">${esc(c.name)}</a> › Learn in sections</div><div class="row info-head">${flag(c.cc, 72, 54)}<div style="flex:1 1 240px"><h1 class="page-h">Learn ${esc(c.name)}</h1><p class="mute" style="margin:0">${secs.length} sections, each with a short check. Earn XP for every section you finish.</p></div><a class="btn" href="#country-${code}">Back to guide</a></div>`, secs, live);
 }
 /* ================= SECTION CHECK (one question at a time, separate page) ================= */
 let CHECK = null;
 function viewCheck(live) {
   if (!CHECK) return go('home');
   const C = CHECK, qs = C.qs, opt = store.get('chkopt', { style: 'mc', timed: false });
-  const backLink = `<a href="#${C.back}" class="ck-return">← Back to the lesson</a>`;
+  const backLink = `<a href="#${C.back}" class="ck-return">Back to the lesson</a>`;
   const setup = () => {
     app.innerHTML = `<div class="ck-wrap">${backLink}
       <div class="ck-card ck-setup"><small class="mute">Section ${C.i + 1} check · ${esc(C.place)}</small><h1>${esc(C.title)}</h1><p class="mute">${qs.length} questions · up to ${qs.length * 10 + 30} XP</p>
@@ -1123,7 +1124,7 @@ function viewCheck(live) {
         <div class="ck-flip" id="ckF"><div class="ck-face ck-front">
           ${q.img ? `<div class="qimg">${q.img}</div>` : ''}<h2 class="ck-q">${esc(q.q)}</h2>
           ${!typeIt ? `${opt.style === 'type' ? '<p class="mute small">This answer is long, so pick it from the list.</p>' : ''}<div class="ck-opts">${q.options.map((o, j) => `<button class="ck-opt" data-j="${j}">${esc(o)}</button>`).join('')}</div>`
-            : `<form class="ck-type" id="ckForm"><input id="ckIn" autocomplete="off" placeholder="Type your answer" aria-label="Your answer"><button class="btn pri">Check</button></form><p class="mute small">Small typos are OK.</p>`}
+            : `<form class="ck-type" id="ckForm"><input id="ckIn" autocomplete="off" placeholder="Your answer" aria-label="Your answer"><button class="btn pri">Check</button></form><p class="mute small">Small typos are OK.</p>`}
         </div><div class="ck-face ck-back" id="ckBack"></div></div>
         <div class="ck-next"><button class="btn pri" id="ckNext" hidden>${last ? 'See results' : 'Next question'} →</button></div></div>`;
       const answer = (ok, given) => {
@@ -1145,7 +1146,7 @@ function viewCheck(live) {
       if (xp) addXP(xp, `Section ${C.i + 1} complete`);
       app.innerHTML = `<div class="ck-wrap">${backLink}<div class="ck-card ck-done"><div class="ck-score">${right}<small>/${qs.length}</small></div><h2>${right === qs.length ? 'Perfect score' : right >= qs.length * .7 ? 'Nice work' : 'Keep practicing'}</h2>
         <p class="mute">${xp ? `+${xp} XP earned` : 'XP for this section was already earned'}</p>
-        <div class="row" style="justify-content:center;gap:10px;margin-top:18px"><button class="btn" id="ckAgain">Try again</button><a class="btn pri" href="#${C.back}">Back to the lesson</a></div></div></div>`;
+        <div class="row" style="justify-content:center;gap:12px;margin-top:20px"><button class="btn" id="ckAgain">Try again</button><a class="btn pri" href="#${C.back}">Back to the lesson</a></div></div></div>`;
       $('#ckAgain').onclick = () => setup();
     };
     show();
@@ -1156,10 +1157,10 @@ function viewLearnCont(id, live) {
   const cont = contById[id]; if (!cont) return go('explore'); PLACE = cont.name;
   const contL = D.list.filter(x => x.cont === cont.name), pool = contL.length > 4 ? contL : D.list;
   const secs = [];
-  for (const [grp, items] of cont.info) for (const [t, x] of items) secs.push({ title: `${t}`, html: `<span class="pill">${esc(grp)}</span><div class="md" style="margin-top:10px">${paras(x)}</div>`, qs: () => buildChecks(pick(contL.length ? contL : D.list, 4), pool, grp + ' ' + t, 6) });
+  for (const [grp, items] of cont.info) for (const [t, x] of items) secs.push({ title: `${t}`, html: `<span class="pill">${esc(grp)}</span><div class="md" style="margin-top:12px">${paras(x)}</div>`, qs: () => buildChecks(pick(contL.length ? contL : D.list, 4), pool, grp + ' ' + t, 6) });
   secs.push({ title: `Countries of ${cont.name}`, html: contL.length ? `<div class="list">${contL.map(x => `<a href="#country-${x.cc.toLowerCase()}">${flag(x.cc, 32, 24)}<span>${esc(x.name)}</span><small>${esc(x.cap[0] || '')}</small></a>`).join('')}</div>` : '<p>No countries: Antarctica is governed by the Antarctic Treaty.</p>', qs: () => buildChecks(pick(pool, 5), pool, 'capitals', 7) });
   let extra = 0; while (secs.length < SEC_MIN) { extra++; const sample = pick(pool, 3); secs.push({ title: `Practice round ${extra}`, html: `<div class="list">${sample.map(x => `<a href="#country-${x.cc.toLowerCase()}">${flag(x.cc, 32, 24)}<span>${esc(x.name)}</span><small>${esc(x.cap[0] || '')}</small></a>`).join('')}</div>`, qs: () => buildChecks(sample, pool, 'any', 7) }); }
-  sectionPage('k:' + cont.id, `<div class="crumbs"><a href="#explore">Explore</a> › <a href="#continent-${cont.id}">${esc(cont.name)}</a> › Learn in sections</div><div class="row info-head"><span class="dot" style="width:22px;height:22px;background:${cont.color}"></span><div style="flex:1 1 240px"><h1 class="page-h">Learn ${esc(cont.name)}</h1><p class="mute" style="margin:0">${secs.length} sections, each with a short check. Earn XP for every section you finish.</p></div><a class="btn" href="#continent-${cont.id}">← Back to ${esc(cont.name)}</a></div>`, secs, live);
+  sectionPage('k:' + cont.id, `<div class="crumbs"><a href="#explore">Explore</a> › <a href="#continent-${cont.id}">${esc(cont.name)}</a> › Learn in sections</div><div class="row info-head"><span class="dot" style="width:22px;height:22px;background:${cont.color}"></span><div style="flex:1 1 240px"><h1 class="page-h">Learn ${esc(cont.name)}</h1><p class="mute" style="margin:0">${secs.length} sections, each with a short check. Earn XP for every section you finish.</p></div><a class="btn" href="#continent-${cont.id}">Back to ${esc(cont.name)}</a></div>`, secs, live);
 }
 
 /* ================= XP, levels, packs, locker ================= */
@@ -1176,7 +1177,7 @@ function buildItems() { ITEMS = (() => {
    ['bell', 'Gertrude Bell', 'Mapped the Middle East', 'GB', 'uncommon', 330], ['tasman', 'Abel Tasman', 'Reached New Zealand', 'AT', 'common', 170], ['erikson', 'Leif Erikson', 'Reached North America', 'LE', 'common', 100], ['cousteau', 'Jacques Cousteau', 'Explored the oceans', 'JC', 'rare', 190], ['tereshkova', 'Valentina Tereshkova', 'First woman in space', 'VT', 'epic', 270]]
     .forEach(([id, name, f, g, r, h]) => add('card', 'Explorer', id, name, r, { glyph: g, label: f, hue: h }));
   // landmark cards
-  [['everest', 'Mount Everest', '8,849 m', 'legendary', 210], ['mariana', 'Mariana Trench', '10,935 m deep', 'legendary', 230], ['nile', 'Nile River', '6,650 km', 'epic', 190], ['amazon', 'Amazon River', '6,400 km', 'epic', 140], ['sahara', 'Sahara Desert', '9.2M km²', 'rare', 40],
+  [['everest', 'Mount Everest', '8,849 m', 'legendary', 210], ['mariana', 'Mariana Trench', '10,935 m deep', 'legendary', 230], ['nile', 'Nile River', '6,650 km', 'epic', 190], ['amazon', 'Amazon River', '6,400 km', 'epic', 140], ['sahara', 'Sahara Desert', '9,200,000 km²', 'rare', 40],
    ['reef', 'Great Barrier Reef', '2,300 km', 'rare', 175], ['canyon', 'Grand Canyon', '1,857 m deep', 'uncommon', 20], ['victoria', 'Victoria Falls', '108 m', 'uncommon', 200], ['baikal', 'Lake Baikal', '1,642 m deep', 'rare', 220], ['angel', 'Angel Falls', '979 m', 'uncommon', 160],
    ['himalaya', 'Himalayas', '14 peaks over 8,000 m', 'epic', 250], ['andes', 'Andes', '7,000 km long', 'common', 30], ['dead', 'Dead Sea', '−430 m', 'uncommon', 55], ['caspian', 'Caspian Sea', '371,000 km²', 'common', 195], ['antarctica', 'Antarctic Ice Sheet', '4.8 km thick', 'rare', 200], ['kilimanjaro', 'Kilimanjaro', '5,895 m', 'common', 15]]
     .forEach(([id, name, stat, r, h]) => add('card', 'Landmark', id, name, r, { glyph: stat, label: stat, hue: h, eq: 1 }));
@@ -1184,8 +1185,8 @@ function buildItems() { ITEMS = (() => {
   [['JP', 'common'], ['FR', 'common'], ['BR', 'common'], ['CA', 'common'], ['IT', 'common'], ['DE', 'common'], ['IN', 'uncommon'], ['KE', 'uncommon'], ['NO', 'uncommon'], ['MX', 'uncommon'], ['ZA', 'uncommon'], ['KR', 'uncommon'], ['CH', 'rare'], ['KI', 'rare'], ['LK', 'rare'], ['MZ', 'rare'], ['PG', 'epic'], ['SC', 'epic'], ['BT', 'legendary'], ['NP', 'legendary']]
     .forEach(([cc, r]) => add('card', 'Flag', cc, (D.cc[cc] ? D.cc[cc].name : cc), r, { flag: cc, label: 'Flag', hue: 200 }));
   // avatar frames
-  [['copper', 'Copper frame', 'common', 'linear-gradient(135deg,#b45309,#f59e0b,#92400e)'], ['silver', 'Silver frame', 'uncommon', 'linear-gradient(135deg,#94a3b8,#f1f5f9,#64748b)'], ['gold', 'Gold frame', 'rare', 'linear-gradient(135deg,#ca8a04,#fde047,#a16207)'], ['neon', 'Neon frame', 'rare', 'linear-gradient(135deg,#22d3ee,#a855f7)'],
-   ['plasma', 'Plasma frame', 'epic', 'conic-gradient(#f43f5e,#a855f7,#3b82f6,#22d3ee,#f43f5e)'], ['aurora', 'Aurora frame', 'epic', 'linear-gradient(135deg,#34d399,#22d3ee,#818cf8)'], ['prism', 'Prism frame', 'legendary', 'conic-gradient(#ef4444,#f59e0b,#eab308,#22c55e,#3b82f6,#a855f7,#ef4444)'], ['mint', 'Mint frame', 'common', 'linear-gradient(135deg,#6ee7b7,#10b981)']]
+  [['copper', 'Copper frame', 'common', '#b45309'], ['silver', 'Silver frame', 'uncommon', '#94a3b8'], ['gold', 'Gold frame', 'rare', '#ca8a04'], ['neon', 'Neon frame', 'rare', '#22d3ee'],
+   ['plasma', 'Plasma frame', 'epic', '#f43f5e'], ['aurora', 'Aurora frame', 'epic', '#34d399'], ['prism', 'Prism frame', 'legendary', '#ef4444'], ['mint', 'Mint frame', 'common', '#6ee7b7']]
     .forEach(([id, name, r, bg]) => add('frame', 'Frame', id, name, r, { bg }));
   // accent colors
   [['ocean', 'Ocean accent', 'common', '#0284c7', '#0d9488'], ['grape', 'Grape accent', 'uncommon', '#7c3aed', '#c026d3'], ['ember', 'Ember accent', 'uncommon', '#ea580c', '#dc2626'], ['forest', 'Forest accent', 'common', '#15803d', '#0d9488'], ['rose', 'Rose accent', 'rare', '#e11d48', '#f97316'], ['midnight', 'Midnight accent', 'epic', '#1e3a8a', '#7c3aed'], ['sunburst', 'Sunburst accent', 'legendary', '#d97706', '#db2777']]
@@ -1201,14 +1202,14 @@ const inv = () => store.get('inv', {});
 const eqd = () => store.get('eq', {});
 const packsLeft = () => store.get('packs', 0);
 function cardArt(it, cls = '') {
-  if (!it) return `<div class="cart cart-def ${cls}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg></div>`;
+  if (!it) return `<div class="cart cart-def ${cls}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg></div>`;
   if (it.flag) return `<div class="cart flagc r-${it.rar} ${cls}">${flag(it.flag, 120, 90)}</div>`;
   return `<div class="cart r-${it.rar} ${it.eq ? 'is-eq' : ''} ${cls}" style="--h:${it.hue}"><b>${esc(it.glyph)}</b></div>`;
 }
 function itemArt(it) {
   if (it.type === 'card') return `<div class="tcardx r-${it.rar}" style="--h:${it.hue}">${cardArt(it)}<span class="tcx-sub">${esc(it.sub)}</span><b>${esc(it.name)}</b><small>${esc(it.label)}</small></div>`;
   if (it.type === 'frame') return `<div class="tcardx r-${it.rar}"><div class="fprev" style="--fbg:${it.bg}">${cardArt(IID[eqd().pfp])}</div><span class="tcx-sub">Avatar frame</span><b>${esc(it.name)}</b></div>`;
-  if (it.type === 'accent') return `<div class="tcardx r-${it.rar}"><div class="aprev" style="background:linear-gradient(135deg,${it.a},${it.b})"></div><span class="tcx-sub">Accent color</span><b>${esc(it.name)}</b></div>`;
+  if (it.type === 'accent') return `<div class="tcardx r-${it.rar}"><div class="aprev" style="background:transparent"></div><span class="tcx-sub">Accent color</span><b>${esc(it.name)}</b></div>`;
   return `<div class="tcardx r-${it.rar}"><div class="tprev">${esc(it.name)}</div><span class="tcx-sub">Title</span><b>${esc(it.name)}</b></div>`;
 }
 function avatar(size = 36) {
@@ -1267,7 +1268,7 @@ function viewLocker(live) {
   app.innerHTML = `<div class="crumbs"><a href="#home">Home</a> › Locker</div>
   <section class="prof card"><div class="prof-a">${avatar(96)}</div><div class="prof-t"><small>${IID[e.title] ? esc(IID[e.title].name) : 'No title yet'}</small><h1 class="page-h" style="margin:0">Level ${L.lv}</h1><div class="meter xpm"><i style="width:${Math.round(L.rem / L.need * 100)}%"></i></div><span class="mute small">${L.rem} / ${L.need} XP to level ${L.lv + 1} · ${xpTotal()} XP total · ${owned} of ${ITEMS.length} items collected</span></div>
     <button class="btn pri" id="lkopen" ${packsLeft() ? '' : 'disabled'}>${packsLeft() ? `Open pack (${packsLeft()})` : 'No packs yet'}</button></section>
-  <p class="mute small" style="margin:14px 0">Earn XP by finishing section checks on any country or continent (Learn in sections): 10 XP per correct answer, 20 XP for finishing, 10 more for a perfect score. Study games give 3 XP per correct answer. Every level gives one pack. Rarities: ${RORDER.map(r => `<span class="rtag" style="--rc:${RAR[r][1]}">${RAR[r][0]}</span>`).join(' ')}</p>
+  <p class="mute small" style="margin:16px 0">Earn XP by finishing section checks on any country or continent (Learn in sections): 10 XP per correct answer, 20 XP for finishing, 10 more for a perfect score. Study games give 3 XP per correct answer. Every level gives one pack. Rarities: ${RORDER.map(r => `<span class="rtag" style="--rc:${RAR[r][1]}">${RAR[r][0]}</span>`).join(' ')}</p>
   <div class="tabbar">${tabs.map(([k, n]) => `<button class="chip ${k === tab ? 'on' : ''}" data-tab="${k}">${n} <span class="mute">${ITEMS.filter(i => i.type === k && have[i.id]).length}/${ITEMS.filter(i => i.type === k).length}</span></button>`).join('')}</div>
   <div class="locker">${tab !== 'card' ? `<button class="litem ${e[slot] ? '' : 'on'}" data-none="1"><div class="tcardx"><div class="tprev">None</div><span class="tcx-sub">Default</span><b>No ${tabs.find(t => t[0] === tab)[1].toLowerCase().slice(0, -1)}</b></div></button>` : `<button class="litem ${e.pfp ? '' : 'on'}" data-none="1"><div class="tcardx">${cardArt(null)}<span class="tcx-sub">Default</span><b>geographyfactbook</b></div></button>`}
     ${list.map(i => have[i.id] ? `<button class="litem ${e[slot] === i.id ? 'on' : ''}" data-id="${i.id}" title="${esc(i.name)} · ${RAR[i.rar][0]}">${itemArt(i)}${have[i.id] > 1 ? `<span class="lx">×${have[i.id]}</span>` : ''}${e[slot] === i.id ? '<span class="leq">Equipped</span>' : ''}</button>` : `<div class="litem locked r-${i.rar}"><div class="tcardx"><div class="lq">?</div><span class="tcx-sub">${RAR[i.rar][0]}</span><b>Not found yet</b></div></div>`).join('')}</div>`;
@@ -1290,7 +1291,7 @@ function modal(html, bind) {
 function saveDeckModal(ccs, kinds, regs = []) {
   const eid = store.get('editDeck', null), dl = decks(), ex = eid && dl.find(y => y.id === eid);
   if (ex) { ex.ccs = ccs; ex.kinds = kinds; ex.regs = regs; saveDecks(dl); store.set('editDeck', null); toast('Deck updated'); return go('deck-' + eid); }
-  const guess = !ccs.length && regs.length ? 'Regions of ' + [...new Set(regs.map(r => D.cc[r.split(':')[0]]?.name))].slice(0, 2).join(' & ') : ccs.length === 1 ? D.cc[ccs[0]].name : (() => { const cs = [...new Set(ccs.map(c => D.cc[c].cont))]; return cs.length === 1 ? cs[0] : 'World'; })() + ' – ' + kinds.map(k => kindName[k].split(' → ').pop()).slice(0, 2).join(' & ');
+  const guess = !ccs.length && regs.length ? 'Regions of ' + [...new Set(regs.map(r => D.cc[r.split(':')[0]]?.name))].slice(0, 2).join(' & ') : ccs.length === 1 ? D.cc[ccs[0]].name : (() => { const cs = [...new Set(ccs.map(c => D.cc[c].cont))]; return cs.length === 1 ? cs[0] : 'World'; })() + ' – ' + kinds.map(k => kindName[k].split(' to ').pop()).slice(0, 2).join(' & ');
   modal(`<h2>Save as a deck</h2><p class="mute">This deck rebuilds itself from the atlas data, so it always stays up to date.</p><label class="f" for="dn">Deck name</label><input type="text" id="dn" value="${esc(guess)}"><div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="dsave">Save deck</button></div>`, close => {
     $('#dsave').onclick = () => { const d = decks(); const id = newId(); d.unshift({ id, type: 'auto', name: $('#dn').value.trim() || guess, ccs, kinds, regs, made: Date.now() }); saveDecks(d); close(); toast('Deck saved'); go('deck-' + id); };
   });
@@ -1376,9 +1377,9 @@ async function viewCards(live) {
   const L = decks(); const p = progress();
   app.innerHTML = `<div class="row" style="justify-content:space-between"><div><h1>Flashcards</h1><p class="mute" style="font-size:18px">${p.reviewed ? `${p.streak} day streak · ${p.mastered} mastered · ${p.due} due today` : 'Pick from 100 ready-made decks or write your own.'}</p></div>
   <div class="row"><button class="btn" id="newc">Write my own deck</button></div></div>
-  <section class="sec"><h2 style="margin-bottom:14px">My decks</h2><div class="grid" id="dl">${L.length ? '<div class="spin"></div>' : '<div class="card empty" style="grid-column:1/-1">No decks yet. Add a ready-made one below or write your own.</div>'}</div></section>
+  <section class="sec"><h2 style="margin-bottom:16px">My decks</h2><div class="grid" id="dl">${L.length ? '<div class="spin"></div>' : '<div class="card empty" style="grid-column:1/-1">No decks yet. Add a ready-made one below or write your own.</div>'}</div></section>
   <section class="sec" id="ready"><div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">Ready-made decks</h2><span class="mute small">${PRESETS.length} decks built from the atlas</span></div>
-    <div class="pfilter"><div class="srch"><input type="search" id="pq" placeholder="Search decks: flags, Europe, capitals…" aria-label="Search ready-made decks"></div><div class="row" id="pcats" role="tablist">${[['all', 'All'], ...PCATS].map(([k, n]) => `<button class="chip ${k === 'all' ? 'on' : ''}" data-pc="${k}" role="tab">${esc(n)} <span class="mute">${k === 'all' ? PRESETS.length : PRESETS.filter(p => p.cat === k).length}</span></button>`).join('')}</div></div>
+    <div class="pfilter"><div class="srch"><input type="search" id="pq" placeholder="Search decks" aria-label="Search ready-made decks"></div><div class="row" id="pcats" role="tablist">${[['all', 'All'], ...PCATS].map(([k, n]) => `<button class="chip ${k === 'all' ? 'on' : ''}" data-pc="${k}" role="tab">${esc(n)} <span class="mute">${k === 'all' ? PRESETS.length : PRESETS.filter(p => p.cat === k).length}</span></button>`).join('')}</div></div>
     <div class="pgrid" id="pg"></div></section>`;
   let pcat = 'all';
   const drawP = () => {
@@ -1395,7 +1396,7 @@ async function viewCards(live) {
     if (b.dataset.add) { toast('Added ' + p.name); viewCards(live); return; }
     startSession('flash', d.ccs || [], d.kinds || [], d, 20, { regs: d.regs || [] });
   };
-  $('#newc').onclick = () => modal(`<h2>New deck</h2><label class="f" for="dn">Deck name</label><input type="text" id="dn" placeholder="e.g. Rivers of the world"><div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="dsave">Create</button></div>`, close => {
+  $('#newc').onclick = () => modal(`<h2>New deck</h2><label class="f" for="dn">Deck name</label><input type="text" id="dn" placeholder="Deck name"><div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="dsave">Create</button></div>`, close => {
     $('#dsave').onclick = () => { const n = $('#dn').value.trim(); if (!n) return $('#dn').focus(); const d = decks(); const id = newId(); d.unshift({ id, type: 'custom', name: n, cards: [], made: Date.now() }); saveDecks(d); close(); go('deck-' + id); };
   });
   if (!L.length) return;
@@ -1413,10 +1414,10 @@ async function viewDeck(id, live) {
   app.innerHTML = `<div class="crumbs"><a href="#cards">Flashcards</a> › ${esc(d.name)}</div>
   <div class="row" style="justify-content:space-between"><div><h1 id="dname">${esc(d.name)}</h1><p class="mute">${st.total} cards · ${st.due} to study · ${st.mastered} mastered ${d.type === 'auto' ? '· builds itself from the atlas' : ''}</p></div>
   <div class="row"><button class="btn sea" id="ds" ${st.total ? '' : 'disabled'}>Study flashcards</button><button class="btn pri" id="dq" ${st.total >= 4 ? '' : 'disabled'}>Quiz</button>${d.type === 'auto' ? '<button class="btn" id="dl">Learn</button>' : ''}</div></div>
-  <div class="row" style="margin:6px 0 20px"><button class="btn sm" id="ren">Rename</button>${d.type === 'auto' ? '<button class="btn sm" id="edit">Change places &amp; card types</button>' : ''}<button class="btn sm" id="del">Delete deck</button></div>
+  <div class="row" style="margin:8px 0 20px"><button class="btn sm" id="ren">Rename</button>${d.type === 'auto' ? '<button class="btn sm" id="edit">Change places &amp; card types</button>' : ''}<button class="btn sm" id="del">Delete deck</button></div>
   ${d.type === 'custom' ? `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))">
-    <div class="card"><h3>Add a card</h3><form id="addf"><label class="f" for="cf1">Front (question)</label><input type="text" id="cf1" placeholder="What is the longest river in Africa?"><label class="f" for="cf2">Back (answer)</label><input type="text" id="cf2" placeholder="The Nile"><button class="btn pri" style="margin-top:12px">Add card</button></form>
-      <details style="margin-top:14px"><summary class="small" style="cursor:pointer;font-weight:600">Paste many at once</summary><p class="mute small">One card per line: <code>front - back</code></p><textarea id="bulk" placeholder="Capital of Peru - Lima"></textarea><button class="btn sm" id="bulkb" style="margin-top:8px">Add all</button></details></div>
+    <div class="card"><h3>Add a card</h3><form id="addf"><label class="f" for="cf1">Front (question)</label><input type="text" id="cf1" placeholder="Question"><label class="f" for="cf2">Back (answer)</label><input type="text" id="cf2" placeholder="Answer"><button class="btn pri" style="margin-top:12px">Add card</button></form>
+      <details style="margin-top:16px"><summary class="small" style="cursor:pointer;font-weight:600">Paste many at once</summary><p class="mute small">One card per line: <code>front - back</code></p><textarea id="bulk" placeholder="Question - answer"></textarea><button class="btn sm" id="bulkb" style="margin-top:8px">Add all</button></details></div>
     <div class="card"><h3>Need ideas?</h3><p class="mute small">Ready-made decks cover capitals, flags, maps, currencies, languages and more for every country, continent and region.</p><a class="btn" href="#cards" style="margin-top:8px">Browse 100 ready-made decks</a></div></div>
   <h2 style="margin:28px 0 12px">Cards (${d.cards.length})</h2><div class="cardlist" id="cl">${d.cards.map(c => `<div class="ci"><div><b>${esc(c.f)}</b></div><div class="mute">${esc(c.b)}</div><button class="btn sm" data-x="${c.id}" aria-label="Delete card"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`).join('') || '<div class="empty">No cards yet.</div>'}</div>`
   : `<h2 style="margin:8px 0 12px">Preview</h2><div class="cardlist">${cards.slice(0, 60).map(c => `<div class="ci"><div>${c.cc ? flag(c.cc, 24, 18) : ''} <b>${esc(c.fr.t === 'flag' ? 'Flag of ?' : c.fr.t === 'map' ? 'Highlighted on map: ?' : c.fr.t === 'rmap' ? 'Marked on map: ?' : c.q)}</b></div><div class="mute">${esc(c.a)}</div><span class="small mute">${esc(kindName[c.kind] || '')}</span></div>`).join('')}</div>${cards.length > 60 ? `<p class="mute small">…and ${cards.length - 60} more.</p>` : ''}`}`;
@@ -1504,7 +1505,7 @@ function viewInfo(code) { go('country-' + code); }
 async function infoBlock(el, c, live) {
   const info = await loadInfo(c.cc); if (!live()) return;
   if (!info.length) { el.innerHTML = `<p class="mute">The CIA World Factbook doesn't have a separate entry for ${esc(c.name)}. The key facts are at the top of this page.</p>`; return; }
-  el.innerHTML = `<div class="info-tools"><input type="search" id="isrch" placeholder="Search ${esc(c.name)}'s facts – e.g. rivers, exports, president" aria-label="Search facts"><span class="mute small" id="icount"></span></div>
+  el.innerHTML = `<div class="info-tools"><input type="search" id="isrch" placeholder="Search facts" aria-label="Search facts"><span class="mute small" id="icount"></span></div>
   <div class="info-wrap"><nav class="info-nav" id="inav"></nav><div id="ibody"></div></div>`;
   $('#inav').innerHTML = info.map(([t, items], i) => `<a href="#" data-s="${i}">${esc(t)} <small>${items.length}</small></a>`).join('');
   const render = q => {
@@ -1577,9 +1578,9 @@ function cardModal(front, back) {
     ['green', 'Original green', ['#ffffff', '#f5f7f6', '#16a34a', '#ecfdf3'], ['#16a34a', '#0d9488', '#ffffff']],
     ['yellow', 'Yellow, black & white', ['#111111', '#fde047', '#111111', '#fffbea'], ['#facc15', '#111111', '#ffffff']],
     ['tomato', 'Gray & tomato', ['#ff6347', '#dedede', '#ff6347', '#ffe1da'], ['#ff6347', '#dedede', '#f7f7f7']],
-    ['steel', 'Steel blue & violet', ['linear-gradient(90deg,#4682b4,#8a2be2)', '#d6e2f0', 'linear-gradient(90deg,#4682b4,#8a2be2)', '#e5d6fa'], ['#4682b4', '#8a2be2', '#d6e2f0']],
-    ['metal', 'Metallic blue', ['linear-gradient(90deg,#14283d,#2f5d8a 60%,#8fb0cf)', 'linear-gradient(180deg,#d9e3ee,#b9c9db)', 'linear-gradient(135deg,#1e3d5c,#5b86b0 55%,#b7cbe0)', '#dfe8f1'], ['#1e3d5c', '#5b86b0', '#b7cbe0']],
-    ['earthy', 'Earthy & serene', ['#5b6770', '#e9dcc3', 'linear-gradient(90deg,#4f7942,#5fa8d3)', '#d9c8a6'], ['#e9dcc3', '#5b6770', '#5fa8d3', '#4f7942']],
+    ['steel', 'Steel blue & violet', ['#4682b4', '#d6e2f0', '#4682b4', '#e5d6fa'], ['#4682b4', '#8a2be2', '#d6e2f0']],
+    ['metal', 'Metallic blue', ['#14283d', '#d9e3ee', '#1e3d5c', '#dfe8f1'], ['#1e3d5c', '#5b86b0', '#b7cbe0']],
+    ['earthy', 'Earthy & serene', ['#5b6770', '#e9dcc3', '#4f7942', '#d9c8a6'], ['#e9dcc3', '#5b6770', '#5fa8d3', '#4f7942']],
     ['custom', 'My custom colors', null, null]
   ];
   const setPal = k => { const r = document.documentElement; if (k === 'green') delete r.dataset.pal; else r.dataset.pal = k; store.set('pal', k); applyCustom(k === 'custom' ? custom() : null); };
@@ -1587,7 +1588,7 @@ function cardModal(front, back) {
     const cur = store.get('pal', 'green');
     modal(`<h2>Settings</h2><h3 style="margin:16px 0 0;font-size:16px">Color theme</h3><p class="mute small" style="margin:4px 0 0">Changes the colors everywhere on the site. Saved in this browser.</p>
       <div class="themes" role="radiogroup" aria-label="Color theme">${THEMES.map(([k, n, p, sw]) => { if (!p) { const c = custom(); p = [c.bar, c.bg1, c.accent, c.bg2]; sw = [c.text1, c.text2, c.bg1, c.accent]; } return `<button class="th ${k === cur ? 'on' : ''}" data-th="${k}" role="radio" aria-checked="${k === cur}"><div class="th-prev" style="background:${p[1]}"><div class="th-bar" style="background:${p[0]}"></div><div class="th-btn" style="background:${p[2]}"></div><div class="th-tile" style="background:${p[3]}"></div></div><div class="th-sw">${sw.map(c => `<i style="background:${c}"></i>`).join('')}</div><b>${esc(n)}</b></button>`; }).join('')}</div>
-      <h3 style="margin:18px 0 0;font-size:16px">Custom colors</h3><p class="mute small" style="margin:4px 0 10px">Pick your own. Changes show straight away and switch you to your custom theme.</p>
+      <h3 style="margin:20px 0 0;font-size:16px">Custom colors</h3><p class="mute small" style="margin:4px 0 10px">Pick your own. Changes show straight away and switch you to your custom theme.</p>
       <div class="cpick">${CSLOTS.map(([k, n, d]) => `<label class="cp"><input type="color" data-ck="${k}" value="${esc(custom()[k])}"><span><b>${esc(n)}</b><small class="mute">${esc(d)}</small></span></label>`).join('')}</div>
       <div class="row" style="margin:8px 0 4px"><button class="btn sm" id="cpUse">Use my custom colors</button><button class="btn sm" id="cpReset">Start from current theme</button></div>
       <div class="setrow"><div><b>Dark mode</b><div class="mute small">Dark backgrounds, same theme colors.</div></div><button class="btn sm" id="setDark">${document.documentElement.dataset.mode === 'dark' ? 'Turn off' : 'Turn on'}</button></div>

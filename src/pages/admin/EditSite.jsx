@@ -102,7 +102,7 @@ export default function EditSite() {
 
   if (setup) return (
     <Banner status="info" title="Connect your Claude API key and GitHub first"
-      description={`Add these secrets in Supabase (Edge Functions → Secrets): ${setup.join(' and ')}. Then come back to this page.`}
+      description={`Add these secrets in Supabase (Edge Functions, then Secrets): ${setup.join(' and ')}. Then come back to this page.`}
       endContent={<Button size="sm" variant="secondary" label="Open Supabase secrets" href="https://supabase.com/dashboard/project/gsmujwibnrlvxknsosej/functions/secrets" target="_blank" rel="noreferrer" />} />
   );
 
@@ -147,7 +147,7 @@ export default function EditSite() {
           {busy && <ChatSystemMessage>Working…</ChatSystemMessage>}
         </ChatMessageList>
         <div className="ask-composer">
-          <ChatComposer onSubmit={send} onStop={() => { stop.current = true; }} isStopShown={busy} isDisabled={false} placeholder="What should change on the site?"
+          <ChatComposer onSubmit={send} onStop={() => { stop.current = true; }} isStopShown={busy} isDisabled={false} placeholder="Describe a change"
             footerActions={
               <SegmentedControl label="Model" value={model} onChange={pickModel} size="sm" isDisabled={busy}>
                 {MODELS.map(([v, n]) => <SegmentedControlItem key={v} value={v} label={n} />)}

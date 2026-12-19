@@ -150,8 +150,7 @@ export default function Ask() {
       </Stack>
 
       {server === false && gpu === false && (
-        <Banner status="info" title="Written answers need a newer browser"
-          description="This browser can't run written answers. Use Chrome or Edge on a computer for those. Finding sources works everywhere." />
+        <Text color="secondary" size="sm">This browser can’t write answers here. Find sources works everywhere.</Text>
       )}
 
       {server === false && gpu && mode === 'answer' && !ready && (

@@ -4,6 +4,7 @@ import { Card } from '@astryxdesign/core/Card';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
+import { Icon } from '@astryxdesign/core/Icon';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Token } from '@astryxdesign/core/Token';
 import { Avatar } from '@astryxdesign/core/Avatar';
@@ -73,7 +74,7 @@ export default function ManageAccount({ id, me }) {
 
   return (
     <Stack gap={5}>
-      <Stack direction="horizontal"><Button variant="ghost" size="sm" label="← All accounts" href="#admin-accounts" /></Stack>
+      <Stack direction="horizontal"><Button variant="ghost" size="sm" label="All accounts" icon={<Icon icon="chevronLeft" />} href="#admin-accounts" /></Stack>
       <Card>
         <Stack direction="horizontal" gap={4} vAlign="center" wrap="wrap">
           <Avatar src={avatar || undefined} name={p.username} size={72} />
@@ -105,7 +106,7 @@ export default function ManageAccount({ id, me }) {
             <Text weight="medium">Badges</Text>
             <Stack direction="horizontal" gap={1.5} wrap="wrap">
               {[...new Set([...BADGES, ...badges])].map(b => (
-                <Button key={b} size="sm" variant={badges.includes(b) ? 'primary' : 'secondary'} label={badges.includes(b) ? `✓ ${b}` : b} onClick={() => toggleBadge(b)} />
+                <Button key={b} size="sm" variant={badges.includes(b) ? 'primary' : 'secondary'} label={b} icon={badges.includes(b) ? <Icon icon="check" /> : undefined} onClick={() => toggleBadge(b)} />
               ))}
             </Stack>
             <Stack direction="horizontal" gap={2} vAlign="end">

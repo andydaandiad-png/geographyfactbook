@@ -9,6 +9,8 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { Switch } from '@astryxdesign/core/Switch';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Divider } from '@astryxdesign/core/Divider';
+import { Kbd } from '@astryxdesign/core/Kbd';
+import { Pencil as LPencil, X as LX } from 'lucide-react';
 import { supabase } from '../lib/supabase.js';
 import { keyOf, currentPage, pagePattern, saveOverride, removeOverrides, getOverrides, onOverrides, applyOverrides } from '../lib/overrides.js';
 
@@ -16,7 +18,7 @@ import { keyOf, currentPage, pagePattern, saveOverride, removeOverrides, getOver
 // Click anything on the page to select it, then change its text, hide it, move it, restyle it,
 // or describe a bigger change. Saved edits show to every visitor straight away.
 
-const Pencil = props => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>;
+const Pencil = props => <LPencil strokeWidth={1.5} {...props} />;
 const INLINE = new Set(['B', 'I', 'EM', 'STRONG', 'SMALL', 'SPAN', 'BR', 'SUP', 'SUB', 'U', 'MARK']);
 const textEditable = el => el && el.textContent.trim().length > 0 && el.textContent.length < 3000 && [...el.children].every(c => INLINE.has(c.tagName) && c.children.length === 0);
 const SIZES = [['', 'Auto'], ['13px', 'S'], ['16px', 'M'], ['20px', 'L'], ['28px', 'XL'], ['40px', '2XL']];
@@ -150,7 +152,7 @@ export default function EditMode() {
   const setStyle = patch => run(() => saveOverride(pageFor(sel), keyOf(sel), 'style', { ...styleNow(), ...patch }), 'Saved');
   const newest = list => [...list].sort((a, b) => ((a.updated_at || a.created_at) < (b.updated_at || b.created_at) ? 1 : -1));
   const undoLast = () => { const last = newest(pageEdits)[0]; if (last && !busy) run(() => removeOverrides([last.id]), 'Undone'); };
-  const label = o => ({ text: `Text → “${(o.value.text || '').slice(0, 24)}”`, hide: 'Hidden', move: 'Moved', style: 'Style', href: 'Link changed', src: 'Image changed' }[o.kind]);
+  const label = o => ({ text: `Text: “${(o.value.text || '').slice(0, 24)}”`, hide: 'Hidden', move: 'Moved', style: 'Style', href: 'Link changed', src: 'Image changed' }[o.kind]);
   const mine = sel ? getOverrides().filter(o => o.target === keyOf(sel)) : [];
   const pageEdits = getOverrides().filter(o => [currentPage(), pagePattern(currentPage())].includes(o.page));
 
@@ -164,7 +166,7 @@ export default function EditMode() {
     try {
       for (let i = 0; i < 10; i++) {
         const { data: r, error } = await supabase.functions.invoke('site-edit', { body: { messages, staged, model } });
-        if (error || r?.error) { let b = {}; try { b = await error.context.json(); } catch {} throw new Error(r?.error || b.error || (b.setup ? 'Add your API key and GitHub token first (Admin → Edit site)' : error.message)); }
+        if (error || r?.error) { let b = {}; try { b = await error.context.json(); } catch {} throw new Error(r?.error || b.error || (b.setup ? 'Add your API key and GitHub token first (Admin, Edit site tab)' : error.message)); }
         messages = r.messages; staged = r.staged; cost += r.cost || 0;
         tin += (r.usage?.input_tokens || 0) + (r.usage?.cache_read_input_tokens || 0) + (r.usage?.cache_creation_input_tokens || 0); tout += r.usage?.output_tokens || 0;
         setUsage({ tin, tout, cost });
@@ -182,7 +184,7 @@ export default function EditMode() {
   return (
     <>
       <button id="edit-pencil" type="button" className={on ? 'on' : ''} aria-pressed={on} aria-label={on ? 'Turn off edit mode' : 'Turn on edit mode'} title={on ? 'Turn off edit mode' : 'Edit mode'} onClick={() => setOn(v => !v)}>
-        {on ? <Icon icon="close" /> : <Pencil width="22" height="22" />}
+        {on ? <LX strokeWidth={1.5} width="22" height="22" /> : <Pencil width="22" height="22" />}
       </button>
       {on && (
         <aside id="edit-ui" aria-label="Edit mode">
@@ -263,7 +265,7 @@ export default function EditMode() {
               <Text size="sm" color="secondary">Bigger change? Describe it{sel ? ' — it goes straight to what you selected' : ''}. Uses your API credit.</Text>
               {askLog.slice(-4).map((m, i) => <Text key={i} size="sm" color={m.me ? 'primary' : 'secondary'}>{m.me ? '› ' : ''}{m.t}</Text>)}
               <Stack direction="horizontal" gap={1} vAlign="end">
-                <TextInput label="Describe a change" isLabelHidden placeholder={sel ? 'e.g. make this a big green button' : 'e.g. add a fun fact box here'} value={ask} onChange={setAsk} size="sm" isDisabled={busy} onKeyDown={e => { if (e.key === 'Enter') sendAsk(); }} />
+                <TextInput label="Describe a change" isLabelHidden placeholder="Describe a change" value={ask} onChange={setAsk} size="sm" isDisabled={busy} onKeyDown={e => { if (e.key === 'Enter') sendAsk(); }} />
                 <Button size="sm" variant="primary" label={busy ? 'Working…' : 'Go'} isDisabled={busy || !ask.trim()} onClick={sendAsk} />
               </Stack>
               {usage && <Text size="sm" color="secondary">Last request: {usage.tin.toLocaleString()} tokens read, {usage.tout.toLocaleString()} written · about ${usage.cost.toFixed(3)}</Text>}
@@ -272,8 +274,9 @@ export default function EditMode() {
             <Divider />
             <Stack direction="horizontal" gap={1} vAlign="center" hAlign="between">
               <Text size="sm" color="secondary">{pageEdits.length} edit{pageEdits.length === 1 ? '' : 's'} on this page</Text>
+              <Kbd keys="Ctrl+Z" />
               <Stack direction="horizontal" gap={1}>
-                <Button size="sm" variant="secondary" label="Undo" tooltip="Undo the newest edit (Ctrl+Z)" isDisabled={busy || !pageEdits.length} onClick={undoLast} />
+                <Button size="sm" variant="secondary" label="Undo" tooltip="Undo the newest edit" isDisabled={busy || !pageEdits.length} onClick={undoLast} />
                 <Button size="sm" variant="tertiary" label="Reset page" isDisabled={busy || !pageEdits.length} onClick={() => { if (confirm('Remove every edit on this page?')) run(() => removeOverrides(pageEdits.map(o => o.id)), 'Page reset'); }} />
               </Stack>
             </Stack>

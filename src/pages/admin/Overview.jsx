@@ -66,41 +66,47 @@ export default function Overview() {
   if (!data) return <Text color="secondary">Loading visitor numbers…</Text>;
   const series = data.series || [], max = Math.max(1, ...series.map(d => d.views));
   const W = Math.max(1, series.length) * 10;
+  // the one chart on this page: page views over the chosen range, newest bar highlighted
+  const last = series[series.length - 1];
   return (
     <Stack gap={4}>
-      <Stack direction="horizontal" gap={3} wrap="wrap">
-        <Stat label="Active users right now" value={data.online} note="On the site in the last 2 minutes" isLive />
-        <Stat label="Total page views ever" value={data.totalViews} />
-        <Stat label="Total visitors ever" value={data.totalUsers} />
-      </Stack>
-
       <div className="range-pick">
         <SegmentedControl label="Time range" value={range} onChange={pick} size="sm">
           {RANGES.map(r => <SegmentedControlItem key={r[0]} value={r[0]} label={r[1]} />)}
         </SegmentedControl>
       </div>
 
-      <Stack direction="horizontal" gap={3} wrap="wrap">
-        <Stat label={`Visitors, ${R[1].toLowerCase()}`} value={data.users} />
-        <Stat label={`Page views, ${R[1].toLowerCase()}`} value={data.views} />
-      </Stack>
-
-      <Card>
-        <Stack gap={2}>
-          <Stack direction="horizontal" gap={2} wrap="wrap" vAlign="center">
-            <Heading level={3}>Page views, {R[1].toLowerCase()}</Heading>
-            <Text color="secondary" size="sm">one bar per {R[4]} · hover a bar for visitors</Text>
+      <Card padding={6} className="ov-spot">
+        <Stack gap={4}>
+          <Stack direction="horizontal" gap={6} wrap="wrap" vAlign="end">
+            <Stack gap={1}>
+              <Text color="secondary" size="sm">Page views, {R[1].toLowerCase()}</Text>
+              <Heading level={1} className="stat-num">{fmt(data.views)}</Heading>
+            </Stack>
+            <Stack gap={1}>
+              <Text color="secondary" size="sm">Visitors, {R[1].toLowerCase()}</Text>
+              <Heading level={3} className="stat-num">{fmt(data.users)}</Heading>
+            </Stack>
           </Stack>
           {data.range === range && series.length ? (
-            <>
-              <svg viewBox={`0 0 ${W} 60`} width="100%" height="160" role="img" aria-label="Page views chart" preserveAspectRatio="none">
-                {series.map((d, i) => <rect key={d.t} x={i * 10 + 1} width="8" y={60 - (d.views / max) * 58} height={Math.max(0.4, (d.views / max) * 58)} rx="1" className="ga-bar"><title>{`${barLabel(d.t, R[3])}: ${d.views} views, ${d.users} visitors`}</title></rect>)}
+            <Stack gap={1}>
+              <svg viewBox={`0 0 ${W} 60`} width="100%" height="220" role="img" aria-label={`Page views per ${R[4]}, ${R[1].toLowerCase()}`} preserveAspectRatio="none">
+                {series.map((d, i) => <rect key={d.t} x={i * 10 + 1} width="8" y={60 - (d.views / max) * 58} height={Math.max(0.4, (d.views / max) * 58)} rx="1" className={d === last ? 'ov-bar on' : 'ov-bar'}><title>{`${barLabel(d.t, R[3])}: ${fmt(d.views)} views, ${fmt(d.users)} visitors`}</title></rect>)}
               </svg>
-              <Stack direction="horizontal" hAlign="between"><Text size="sm" color="secondary">{barLabel(series[0].t, R[3])}</Text><Text size="sm" color="secondary">Now</Text></Stack>
-            </>
+              <Stack direction="horizontal" hAlign="between">
+                <Text size="sm" color="secondary">{barLabel(series[0].t, R[3])}</Text>
+                <Text size="sm" color="secondary">One bar per {R[4]}. The highlighted bar is the current {R[4]}.</Text>
+              </Stack>
+            </Stack>
           ) : <Text color="secondary" size="sm">Loading…</Text>}
         </Stack>
       </Card>
+
+      <Stack direction="horizontal" gap={3} wrap="wrap">
+        <Stat label="Active users right now" value={data.online} note="On the site in the last 2 minutes" isLive />
+        <Stat label="Total page views ever" value={data.totalViews} note="Since counting started Dec 17, 2026" />
+        <Stat label="Total visitors ever" value={data.totalUsers} note="Since counting started Dec 17, 2026" />
+      </Stack>
 
       <Stack direction="horizontal" gap={3} wrap="wrap" className="ov-tables">
         <Card>
@@ -117,7 +123,7 @@ export default function Overview() {
         </Card>
       </Stack>
       <Stack direction="horizontal" gap={3} vAlign="center" wrap="wrap">
-        <Text color="secondary" size="sm">Updated {new Date(data.at).toLocaleTimeString()} · updates by itself every 15 seconds. Countries are guessed from each visitor's time zone. Counting started Dec 17, 2026.</Text>
+        <Text color="secondary" size="sm">Updated {new Date(data.at).toLocaleTimeString()} · updates by itself every 15 seconds. Countries are guessed from each visitor's time zone.</Text>
         {refresh}{gaLink}
       </Stack>
     </Stack>

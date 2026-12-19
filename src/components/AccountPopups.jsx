@@ -37,7 +37,7 @@ export function SignInDialog({ isOpen, onOpenChange, startMode = 'in' }) {
     try {
       mode === 'in' ? await signIn(username, password) : await signUp(username, password);
       onOpenChange(false);
-      toast({ body: mode === 'in' ? `Welcome back, ${username.toLowerCase()}` : `Account created. Welcome, ${username.toLowerCase()}` });
+      toast({ body: mode === 'in' ? `Signed in as ${username.toLowerCase()}` : `Account created: ${username.toLowerCase()}` });
     } catch (e) { setError(e.message); }
     setBusy(false);
   };
@@ -46,18 +46,9 @@ export function SignInDialog({ isOpen, onOpenChange, startMode = 'in' }) {
     <Dialog isOpen={isOpen} onOpenChange={onOpenChange} width={420} purpose="form">
       <DialogHeader title="" onOpenChange={onOpenChange} />
       <Stack gap={5} paddingInline={2} paddingBlockEnd={2}>
-        <figure className="acct-hero" aria-hidden="true">
-          <svg className="topo" viewBox="0 0 400 120" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" strokeWidth="1.2">
-            {[0, 1, 2, 3, 4, 5].map(i => <ellipse key={i} cx="200" cy="74" rx={34 + i * 30} ry={14 + i * 11} transform={`rotate(${-6 + i * 2} 200 74)`} />)}
-            {[0, 1, 2].map(i => <ellipse key={'b' + i} cx="60" cy="20" rx={20 + i * 18} ry={10 + i * 8} />)}
-            {[0, 1, 2].map(i => <ellipse key={'c' + i} cx="360" cy="110" rx={18 + i * 16} ry={9 + i * 7} />)}
-          </svg>
-          <span className="acct-shadow" />
-          {PIN}
-        </figure>
         <Stack gap={1} hAlign="center">
-          <Heading level={2}>{mode === 'in' ? 'Welcome back' : 'Join geographyfactbook'}</Heading>
-          <Text color="secondary">{mode === 'in' ? 'Sign in to pick up where you left off' : 'Free, and no email needed'}</Text>
+          <Heading level={2}>{mode === 'in' ? 'Sign in' : 'Create account'}</Heading>
+          <Text color="secondary">{mode === 'in' ? 'Your level, progress and avatar follow you to any device.' : 'Free, and no email needed.'}</Text>
         </Stack>
         <SegmentedControl label="Account" layout="fill" value={mode} onChange={v => { setMode(v); setError(''); }}>
           <SegmentedControlItem value="in" label="Sign in" />
