@@ -90,7 +90,7 @@ export default function Ask() {
       enginePromise.key = key;
     }
     enginePromise.then(e => { engine.current = e; store.set('lg.askmodel', key); setModel({ state: 'ready', key }); },
-      err => { enginePromise = null; store.set('lg.askmodel', null); setModel({ state: 'error', key, text: String(err?.message || err) }); });
+      err => { enginePromise = null; store.set('lg.askmodel', null); const m = String(err?.message || err); setModel({ state: 'error', key, text: /failed to fetch|network|load failed/i.test(m) ? 'The download was blocked or cut off. Some school and work networks block it, so try again on a home network. Find sources still works here.' : m }); setMode('sources'); });
   }, []);
 
   const update = (i, patch) => setMsgs(list => list.map((m, j) => (j === i ? { ...m, ...patch } : m)));
