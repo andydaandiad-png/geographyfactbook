@@ -11,6 +11,7 @@ import { Markdown } from '@astryxdesign/core/Markdown';
 import { Citation } from '@astryxdesign/core/Citation';
 import { ChatMessageList, ChatMessage, ChatMessageBubble, ChatSystemMessage, ChatComposer } from '@astryxdesign/core/Chat';
 import { findSources } from '../lib/sources.js';
+import { supabase } from '../lib/supabase.js';
 
 // Everything here runs in the visitor's own browser: questions go to Wikipedia's
 // public search, and answers are written by a small model downloaded once and kept
@@ -67,6 +68,7 @@ function SourceCards({ sources }) {
 export default function Ask() {
   const [mode, setMode] = useState('answer');
   const [gpu, setGpu] = useState(null); // null = checking, true/false
+  const [server, setServer] = useState(null); // null = checking, true = answers from the site's server, false = not set up
   const [model, setModel] = useState(null); // { state: 'loading'|'ready'|'error', key, progress, text }
   const [msgs, setMsgs] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -75,9 +77,14 @@ export default function Ask() {
 
   useEffect(() => {
     (async () => {
+      // answers written by the site's server need nothing from the visitor's browser
+      let srv = false;
+      try { const { data } = await supabase.functions.invoke('ask', { body: { ping: true } }); srv = !!data?.ready; } catch {}
+      setServer(srv);
       let ok = false;
       try { ok = !!(navigator.gpu && await navigator.gpu.requestAdapter()); } catch {}
       setGpu(ok);
+      if (srv) return;
       if (!ok) setMode('sources');
       else if (MODELS[store.get('lg.askmodel')]) start(store.get('lg.askmodel'));
     })();
@@ -104,6 +111,13 @@ export default function Ask() {
     try {
       const sources = await findSources(q, findOnly ? 5 : 3);
       if (!sources.length) { update(i, { state: 'done', text: 'I couldn\'t find any articles about that. Try different words, like a place name.' }); return; }
+      if (!findOnly && server) {
+        update(i, { state: 'writing', sources });
+        const { data, error } = await supabase.functions.invoke('ask', { body: { question: q, sources: sources.map(s => ({ title: s.title, text: s.text })) } });
+        let b = data; if (error) { try { b = await error.context.json(); } catch { b = {}; } }
+        if (b?.text) { update(i, { state: 'done', text: b.text }); return; }
+        if (model?.state !== 'ready') { update(i, { state: 'done', sources, list: true, text: (b?.message || 'Couldn’t write an answer right now.') + ' Here are articles that should help:' }); return; }
+      }
       if (findOnly || model?.state !== 'ready') {
         update(i, { state: 'done', sources, list: true, text: findOnly ? 'Here are some articles about that:' : 'Here are articles that should answer it. Turn on written answers above to get a short answer with sources too.' });
         return;
@@ -123,7 +137,7 @@ export default function Ask() {
     } catch (e) {
       update(i, { state: 'done', text: 'Something went wrong: ' + (e?.message || e) + '. Try again in a moment.' });
     } finally { setBusy(false); }
-  }, [busy, mode, model]);
+  }, [busy, mode, model, server]);
 
   const stop = () => { stopped.current = true; try { engine.current?.interruptGenerate(); } catch {} };
   const ready = model?.state === 'ready';
@@ -135,12 +149,12 @@ export default function Ask() {
         <Text color="secondary">Ask a question about any place or topic and get a short answer with its sources, or just find articles to read.</Text>
       </Stack>
 
-      {gpu === false && (
+      {server === false && gpu === false && (
         <Banner status="info" title="Written answers need a newer browser"
           description="This browser can't run written answers. Use Chrome or Edge on a computer for those. Finding sources works everywhere." />
       )}
 
-      {gpu && mode === 'answer' && !ready && (
+      {server === false && gpu && mode === 'answer' && !ready && (
         <Card padding={5}>
           <Stack gap={3}>
             <Heading level={3}>Turn on written answers</Heading>
@@ -190,12 +204,13 @@ export default function Ask() {
             placeholder={mode === 'answer' ? 'Ask a question…' : 'What do you want sources about?'}
             footerActions={
               <Stack direction="horizontal" gap={1}>
-                <ToggleButton size="sm" label="Answer" isPressed={mode === 'answer'} isDisabled={gpu === false} onPressedChange={() => setMode('answer')}>Answer</ToggleButton>
+                <ToggleButton size="sm" label="Answer" isPressed={mode === 'answer'} isDisabled={!server && gpu === false} onPressedChange={() => setMode('answer')}>Answer</ToggleButton>
                 <ToggleButton size="sm" label="Find sources" isPressed={mode === 'sources'} onPressedChange={() => setMode('sources')}>Find sources</ToggleButton>
               </Stack>
             } />
         </div>
       </Card>
+      {server && <Text size="sm" color="secondary">For written answers, your question and the articles are sent to Google to write the answer, and Google may use them to improve its services. Don’t type personal information. Answers can be wrong, so check the sources.</Text>}
       <Text size="sm" color="secondary">Articles from <a href="https://en.wikipedia.org" target="_blank" rel="noopener noreferrer">Wikipedia</a>, available under CC BY-SA 4.0.</Text>
     </Stack>
   );
