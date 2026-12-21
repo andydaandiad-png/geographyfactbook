@@ -133,7 +133,7 @@ const S = { session: null, free: null, ask: [] };
 const routes = [
   [/^home$/, viewHome], [/^explore$/, viewExplore], [/^continent-([a-z-]+)$/, viewContinent], [/^country-([a-z]{2})$/, viewCountry],
   [/^state-([a-z]{2})-(\d+)$/, viewState], [/^city-([a-z]{2})-(\d+)$/, viewCity], [/^oceans$/, viewOceans], [/^ocean-([a-z]+)$/, viewOcean],
-  [/^info-([a-z]{2})$/, viewInfo], [/^study$/, viewCapitals], [/^study-custom$/, viewStudy], [/^session$/, viewSession], [/^cards$/, viewCards], [/^deck-([a-z0-9]+)$/, viewDeck], [/^learn-([a-z]{2})$/, viewLearnCountry], [/^learnc-([a-z-]+)$/, viewLearnCont], [/^locker$/, viewLocker], [/^check$/, viewCheck]
+  [/^info-([a-z]{2})$/, viewInfo], [/^study$/, viewCapitals], [/^study-custom$/, viewStudy], [/^session$/, viewSession], [/^cards$/, viewCards], [/^deck-([a-z0-9]+)$/, viewDeck], [/^learn-([a-z]{2})$/, viewLearnCountry], [/^learnc-([a-z-]+)$/, viewLearnCont], [/^locker$/, viewLocker], [/^check$/, viewCheck], [/^daily$/, viewDaily], [/^quizzes$/, viewQuizzes], [/^quiz-([a-z]+)-([a-z-]+)$/, viewQuiz]
 ];
 let navTok = 0;
 function route() {
@@ -145,7 +145,7 @@ function route() {
   __nav.nav('home', { replace: true });
 }
 function setNav(h) {
-  const top = h.startsWith('admin') ? 'admin' : h === 'ask' ? 'ask' : h === 'account' || h === 'locker' ? '' : h.startsWith('study') || h === 'session' ? 'study' : h.startsWith('cards') || h.startsWith('deck') ? 'cards' : h === 'home' ? 'home' : 'explore';
+  const top = h.startsWith('admin') ? 'admin' : h === 'ask' ? 'ask' : h === 'account' || h === 'locker' ? '' : h.startsWith('study') || h === 'session' ? 'study' : h.startsWith('cards') || h.startsWith('deck') ? 'cards' : h === 'home' ? 'home' : h.startsWith('quiz') || h === 'daily' ? 'quizzes' : 'explore';
   $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === top));
 }
 const go = h => { if (__nav.page() === h) route(); else __nav.nav(h); };
@@ -400,8 +400,9 @@ function viewHome(live) {
   const potd = c0[dayNum() % c0.length];
   const prog = progress();
   app.innerHTML = `
-  <section class="dash"><h1>Home</h1>
-    <div class="quick">
+  <section class="dash"><div id="homeday"></div>
+    <div class="quick five">
+      <a class="card qa tilt" href="#quizzes"><span class="qi">${ICON.spark}</span><b>Quizzes</b><small>Flags, capitals and shapes for every continent</small></a>
       <a class="card qa tilt" href="#explore"><span class="qi">${ICON.map}</span><b>Explore the map</b><small>Every country, state and city</small></a>
       <a class="card qa tilt" href="#study"><span class="qi">${ICON.book}</span><b>Study</b><small>Quizzes, map games and lessons</small></a>
       <a class="card qa tilt" href="#cards"><span class="qi">${ICON.cards}</span><b>Flashcards</b><small>${prog.reviewed ? `${prog.due} due · ${prog.streak} day streak` : '100 ready-made decks'}</small></a>
@@ -417,6 +418,7 @@ function viewHome(live) {
   <section class="sec"><div class="row"><h2>Oceans</h2><a class="more" href="#oceans">All oceans</a></div>
     <div class="row">${['Pacific', 'Atlantic', 'Indian', 'Southern', 'Arctic'].map(o => `<a class="chip" href="#ocean-${o.toLowerCase()}">${o} Ocean</a>`).join('')}</div>
   </section>`;
+  mountDaily($('#homeday'), live);
   loadDeep(potd.cont).then(() => { if (!live()) return; const d = D.deep[potd.cc]; const t = d?.info?.[1]?.[1]?.find(x => x[0] === 'Terrain')?.[1] || d?.info?.[0]?.[1]?.[0]?.[1] || ''; $('#potdfact').innerHTML = md(t.split('\n')[0].slice(0, 220)); });
   for (const el of $$('.sw[data-cont]')) {
     const c = contById[el.dataset.cont];
@@ -1605,6 +1607,158 @@ function cardModal(front, back) {
   };
   $('#setBtn').onclick = openSettings;
 }
+/* ================= DAILY COUNTRY ================= */
+// One country outline a day, six guesses. Everyone gets the same country on the same date.
+const DAY1 = Math.floor(Date.UTC(2026, 11, 21) / 864e5);
+const rng = seed => { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+const shuffleBy = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const seedOf = s => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
+const nations = () => D.list.filter(c => c.ind || c.un).sort((a, b) => a.cc < b.cc ? -1 : 1);
+const dailyPick = n => { const pool = shuffleBy(nations().filter(c => c.area >= 20000), rng(20261221)); return pool[(n - 1) % pool.length]; };
+function shapeSVG(cc, W = 360, H = 270) { // needs load50()
+  const f = mainland(D.f50cc[cc]); if (!f) return '';
+  const c = d3.geoCentroid(f), p = d3.geoOrthographic().rotate([-c[0], -c[1]]).clipAngle(90).precision(.3).fitExtent([[12, 12], [W - 12, H - 12]], f);
+  return `<svg class="shape" viewBox="0 0 ${W} ${H}" role="img" aria-label="Outline of a country"><path d="${d3.geoPath(p)(f)}"/></svg>`;
+}
+const bearing = (a, b) => { const r = Math.PI / 180, dl = (b[1] - a[1]) * r, y = Math.sin(dl) * Math.cos(b[0] * r), x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos(dl); return (Math.atan2(y, x) / r + 360) % 360; };
+const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+const guessInfo = (g, a) => { const d = km(g.ll, a.ll), b = bearing(g.ll, a.ll); return { d, b, dir: COMPASS[Math.round(b / 45) % 8], pct: g === a ? 100 : Math.min(99, Math.round((1 - d / 20015) * 100)) }; };
+function dailyStreak() { const h = store.get('daily', {}); let n = dayNum() - DAY1 + 1, s = 0; if (!h[n]?.w) n--; while (h[n]?.w) { s++; n--; } return s; }
+async function shareText(text, btn) {
+  const said = btn.textContent;
+  try { if (navigator.share && matchMedia('(pointer:coarse)').matches) { await navigator.share({ text }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); } catch { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+  btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = said; }, 1800);
+}
+async function mountDaily(el, live) {
+  const n = dayNum() - DAY1 + 1, ans = dailyPick(n), TRIES = 6;
+  el.innerHTML = `<div class="day card"><div class="day-shape"><span class="spin"></span></div><div class="day-play"><h1>Which country is this?</h1><p class="mute">Daily country ${n}. Six guesses, and a new one tomorrow.</p><div class="day-body"></div></div></div>`;
+  await load50(); if (!live()) return;
+  const body = $('.day-body', el), names = nations().map(c => [c, norm(c.name)]);
+  $('.day-shape', el).innerHTML = shapeSVG(ans.cc);
+  const mine = () => store.get('daily', {})[n] || { g: [] };
+  const rows = s => s.g.map(cc => { const c = D.cc[cc], i = guessInfo(c, ans), hit = c === ans; return `<li class="${hit ? 'hit' : ''}"><b>${esc(c.name)}</b>${hit ? '<span>Correct</span>' : `<span class="day-dir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:rotate(${Math.round(i.b)}deg)"><path d="M12 19V5M5 12l7-7 7 7"/></svg>${fmt(Math.round(i.d))} km ${i.dir}</span>`}</li>`; }).join('');
+  const paint = focus => {
+    const s = mine(), over = s.w || s.g.length >= TRIES, left = TRIES - s.g.length;
+    if (over) {
+      const st = dailyStreak();
+      body.innerHTML = `<div class="day-end">${flag(ans.cc, 64, 48)}<div><b>${s.w ? `${esc(ans.name)}, in ${s.g.length} ${s.g.length === 1 ? 'guess' : 'guesses'}` : `It was ${esc(ans.name)}`}</b><p class="mute small">${st ? `${st} day streak. ` : ''}The next country arrives at midnight.</p></div></div>
+        <ol class="day-rows">${rows(s)}</ol>
+        <div class="row"><button class="btn pri" data-share>Share result</button><a class="btn" href="#country-${ans.cc.toLowerCase()}">Read about ${esc(ans.name)}</a><a class="btn" href="#quizzes">Play a quiz</a></div>
+        <p class="guest-only small"><button class="linkish" data-up>Make a free account</button> to keep your streak and XP on any device.</p>`;
+      $('[data-share]', body).onclick = e => shareText(`geographyfactbook daily country ${n}: ${s.w ? s.g.length : 'X'}/${TRIES}\n${s.g.map(cc => { const p = guessInfo(D.cc[cc], ans).pct; return p === 100 ? '\u{1F7E9}' : p >= 85 ? '\u{1F7E8}' : p >= 65 ? '\u{1F7E7}' : '\u{1F7E5}'; }).join('')}\nhttps://geographyfactbook.com/daily/`, e.target);
+      $('[data-up]', body).onclick = () => dispatchEvent(new Event('lg:signup'));
+      return;
+    }
+    const hints = [s.g.length >= 2 && `It is in ${ans.cont}.`, s.g.length >= 4 && ans.cap[0] && `Its capital starts with ${ans.cap[0][0]}.`].filter(Boolean);
+    body.innerHTML = `<form class="day-form"><div class="day-in"><input type="text" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Type a country" aria-label="Your guess" role="combobox" aria-expanded="false" aria-controls="daysug"><div class="day-sug" id="daysug" role="listbox" hidden></div></div><button class="btn pri">Guess</button></form>
+      <p class="mute small" aria-live="polite">${left} ${left === 1 ? 'guess' : 'guesses'} left.${hints.length ? ` Hint: ${esc(hints.join(' '))}` : ''}</p><ol class="day-rows">${rows(s)}</ol>`;
+    const inp = $('input', body), sug = $('.day-sug', body); let opts = [], at = 0;
+    const list = () => {
+      const q = norm(inp.value.trim()), used = new Set(s.g);
+      opts = !q ? [] : names.filter(([c, m]) => !used.has(c.cc) && m.includes(q)).sort((a, b) => (b[1].startsWith(q) - a[1].startsWith(q)) || (a[1] < b[1] ? -1 : 1)).slice(0, 6).map(x => x[0]); at = 0; show();
+    };
+    const show = () => { sug.hidden = !opts.length; inp.setAttribute('aria-expanded', !!opts.length); sug.innerHTML = opts.map((c, i) => `<button type="button" role="option" tabindex="-1" aria-selected="${i === at}" data-cc="${c.cc}">${esc(c.name)}</button>`).join(''); };
+    const guess = c => {
+      const all = store.get('daily', {}), me = all[n] || { g: [] }; if (me.w || me.g.length >= TRIES || me.g.includes(c.cc)) return paint(true);
+      me.g.push(c.cc); if (c === ans) me.w = 1; all[n] = me; store.set('daily', all);
+      if (me.w || me.g.length >= TRIES) addXP(me.w ? 40 + (TRIES - me.g.length) * 10 : 10, 'Daily country');
+      paint(true);
+    };
+    inp.oninput = list; inp.onblur = () => setTimeout(() => { sug.hidden = true; }, 150);
+    inp.onkeydown = e => { if (!opts.length) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length; show(); } else if (e.key === 'Escape') { sug.hidden = true; } };
+    sug.onmousedown = e => e.preventDefault();
+    sug.onclick = e => { const b = e.target.closest('[data-cc]'); if (b) guess(D.cc[b.dataset.cc]); };
+    $('form', body).onsubmit = e => { e.preventDefault(); if (opts[at]) guess(opts[at]); else toast(inp.value.trim() ? 'Pick a country from the list' : 'Type a country first'); };
+    if (focus) inp.focus({ preventScroll: true });
+  };
+  paint(false);
+}
+function viewDaily(live) {
+  app.innerHTML = `<div id="dayhost"></div><section class="sec"><h2>How it works</h2><p>After each guess you see how far away the answer is and which way to go, measured between the middles of the two countries. You get a hint after two guesses and another after four.</p></section>`;
+  mountDaily($('#dayhost'), live);
+}
+
+/* ================= QUIZZES ================= */
+// Keys look like quiz-flags-europe (addresses are in scripts/places.mjs). Adding ?class=code&n=10 gives everyone
+// who opens the link the same questions, with no account needed.
+const QK = { flags: 'Flags', capitals: 'Capitals', shapes: 'Country shapes' };
+const QA = [['world', 'the world'], ...['africa', 'asia', 'europe', 'north-america', 'south-america', 'oceania'].map(id => [id, contById[id].name])];
+const qPool = (kind, area) => nations().filter(c => (area === 'world' || c.cont === contById[area].name) && (kind !== 'capitals' || c.cap.length) && (kind !== 'shapes' || c.area >= 5000));
+function viewQuizzes() {
+  app.innerHTML = `<h1 class="page-h">Quizzes</h1><p class="mute" style="font-size:18px">Pick what to practice. Your first quiz needs no account.</p>
+    <a class="card day-link" href="#daily"><span><b>Daily country</b><small class="mute">Guess the country from its shape in six tries</small></span><span class="btn">${store.get('daily', {})[dayNum() - DAY1 + 1]?.g.length ? 'Open' : 'Play today'}</span></a>
+    ${Object.entries(QK).map(([k, n]) => `<section class="sec"><h2>${n}</h2><div class="qz-grid">${QA.map(([a, an]) => { const best = store.get('quizbest', {})[k + '-' + a]; return `<a class="card qz" href="#quiz-${k}-${a}"><b>${a === 'world' ? 'The world' : esc(an)}</b><small class="mute">${qPool(k, a).length} countries${best != null ? `, best ${best}%` : ''}</small></a>`; }).join('')}</div></section>`).join('')}`;
+}
+function viewQuiz(kind, area, live) {
+  const A = QA.find(x => x[0] === area); if (!QK[kind] || !A) return go('quizzes');
+  const name = `${QK[kind]} of ${A[1]} quiz`, pool = qPool(kind, area), id = kind + '-' + area;
+  const par = new URLSearchParams(location.search), code = (par.get('class') || '').replace(/[^a-z0-9]/gi, '').slice(0, 12);
+  const link = (c, k) => `${location.origin}${location.pathname}?class=${c}&n=${k}`;
+  const lens = [10, 20].filter(k => k < pool.length).concat(pool.length);
+  let N = code ? Math.max(1, Math.min(pool.length, parseInt(par.get('n')) || 10)) : lens[0];
+  const ansOf = c => kind === 'capitals' ? c.cap.join(', ') : c.name;
+  const make = seed => {
+    const r = rng(seedOf(seed + id));
+    return shuffleBy(pool, r).slice(0, N).map(c => {
+      const near = pool.filter(x => x !== c && x.cont === c.cont), from = near.length >= 3 ? near : pool.filter(x => x !== c);
+      return { c, opts: shuffleBy([c, ...shuffleBy(from, r).slice(0, 3)], r) };
+    });
+  };
+  let sd;
+  const guestDone = () => !code && document.body.classList.contains('guest') && store.get('freequiz', 0);
+  const setup = () => {
+    app.innerHTML = `<div class="crumbs"><a href="#quizzes">Quizzes</a> › ${esc(name)}</div>
+      <div class="qz-top card"><h1>${esc(name)}</h1><p class="mute">${code ? `Class quiz. Everyone with this link gets the same ${N} questions.` : { flags: 'See a flag and pick the country.', capitals: 'See a country and pick its capital.', shapes: 'See an outline and pick the country.' }[kind]}</p>
+        ${code ? '' : `<div class="qz-len" role="group" aria-label="Number of questions">${lens.map(k => `<button class="chip ${k === N ? 'on' : ''}" data-n="${k}">${k === pool.length ? `All ${k}` : k}</button>`).join('')}</div>`}
+        <div class="row"><button class="btn pri" id="qzgo">Start</button>${code ? '' : '<button class="btn" id="qzclass">Share with a class</button>'}</div><div id="qzshare"></div></div>
+      <section class="sec"><h2>Study list</h2><p class="mute">All ${pool.length} countries in this quiz.</p><div class="cgrid">${pool.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `<a class="ccard" href="#country-${c.cc.toLowerCase()}">${flag(c.cc)}<div><b>${esc(c.name)}</b><small>${esc(c.cap[0] || '')}</small></div></a>`).join('')}</div></section>`;
+    if ($('.qz-len')) $('.qz-len').onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; N = +b.dataset.n; $$('.qz-len .chip').forEach(x => x.classList.toggle('on', x === b)); $('#qzshare').innerHTML = ''; };
+    $('#qzgo').onclick = () => guestDone() ? dispatchEvent(new Event('lg:signup')) : play(Object.assign(make(sd = code || Math.random().toString(36).slice(2, 8)), { seed: sd }));
+    if ($('#qzclass')) $('#qzclass').onclick = () => {
+      const u = link(Math.random().toString(36).slice(2, 8), N);
+      $('#qzshare').innerHTML = `<label class="qz-link">Send this link to your class. Everyone gets the same ${N} questions in the same order, and nobody needs an account.<span class="row"><input type="text" readonly value="${esc(u)}" aria-label="Class link"><button class="btn" type="button">Copy link</button></span></label>`;
+      $('#qzshare input').onfocus = e => e.target.select(); $('#qzshare button').onclick = e => shareText(u, e.target);
+    };
+  };
+  const play = async qs => {
+    if (kind === 'shapes') { app.innerHTML = '<div class="qz-play"><span class="spin"></span></div>'; await load50(); if (!live()) return; }
+    let k = 0, right = 0; const miss = [];
+    const show = () => {
+      const { c, opts } = qs[k]; let done = false;
+      app.innerHTML = `<div class="qz-play"><div class="ck-top"><span>Question ${k + 1} of ${qs.length}</span><span>${right} correct</span></div><div class="ck-prog"><i style="width:${k / qs.length * 100}%"></i></div>
+        <div class="card qz-q">${kind === 'flags' ? `<img class="qz-flag" data-fl="${c.cc}" src="${D.flagUrl[c.cc] || BLANK}" width="240" height="180" alt="A flag">` : kind === 'shapes' ? shapeSVG(c.cc) : ''}<h1>${kind === 'capitals' ? `What is the capital of ${esc(c.name)}?` : kind === 'flags' ? 'Which country has this flag?' : 'Which country is this?'}</h1>
+        <div class="opts">${opts.map((o, i) => `<button data-i="${i}">${esc(ansOf(o))}</button>`).join('')}</div><p class="qz-say" aria-live="polite"></p><button class="btn pri" id="qznext" hidden>${k === qs.length - 1 ? 'See results' : 'Next'}</button></div></div>`;
+      $('.opts').onclick = e => {
+        const b = e.target.closest('[data-i]'); if (!b || done) return; done = true; const o = opts[+b.dataset.i], ok = o === c;
+        if (ok) right++; else miss.push(c);
+        $$('.opts button').forEach((x, i) => { x.disabled = true; if (opts[i] === c) x.classList.add('ok'); }); if (!ok) b.classList.add('no');
+        $('.qz-say').textContent = ok ? 'Correct' : kind === 'capitals' ? `Not quite. ${ansOf(o)} is the capital of ${o.name}.` : `Not quite. It is ${c.name}.`;
+        $('.ck-top span:last-child').textContent = `${right} correct`; const nx = $('#qznext'); nx.hidden = false; nx.focus({ preventScroll: true });
+      };
+      $('#qznext').onclick = () => { k++; k < qs.length ? show() : finish(); };
+    };
+    const keys = e => { if (/^[1-4]$/.test(e.key) && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) $(`.qz-play .opts [data-i="${e.key - 1}"]`)?.click(); };
+    document.addEventListener('keydown', keys); onClean(() => document.removeEventListener('keydown', keys));
+    const finish = () => {
+      const pct = Math.round(right / qs.length * 100), best = store.get('quizbest', {});
+      if (!(best[id] >= pct)) { best[id] = pct; store.set('quizbest', best); }
+      if (!code) store.set('freequiz', 1);
+      if (right) addXP(right * 3, name);
+      app.innerHTML = `<div class="qz-play"><div class="card qz-end"><div class="ck-score">${right}<small>/${qs.length}</small></div><h1>${pct === 100 ? 'Perfect score' : pct >= 70 ? 'Nice work' : 'Keep practicing'}</h1><p class="mute">${esc(name)}, best ${best[id]}%</p>
+        <div class="row"><button class="btn pri" id="qzre">${code ? 'Try again' : 'Play again'}</button><button class="btn" id="qzsc">${code ? 'Copy my score' : 'Challenge a friend'}</button><a class="btn" href="#quizzes">All quizzes</a></div>
+        <p class="guest-only small"><button class="linkish" data-up>Make a free account</button> to save your ${right * 3} XP and play every quiz.</p>
+        ${miss.length ? `<h2>To review</h2><div class="list">${miss.map(c => `<a href="#country-${c.cc.toLowerCase()}"><span>${esc(c.name)}</span><small>${esc(c.cap[0] || '')}</small></a>`).join('')}</div>` : ''}</div></div>`;
+      const seed = code || qs.seed;
+      $('#qzre').onclick = () => setup();
+      $('#qzsc').onclick = e => shareText(`${name}: I got ${right}/${qs.length}.${code ? '' : ' Can you beat it?'}\n${link(seed, qs.length)}`, e.target);
+      $('[data-up]').onclick = () => dispatchEvent(new Event('lg:signup'));
+    };
+    show();
+  };
+  setup();
+}
+
 /* ================= boot ================= */
 (async () => {
   try {

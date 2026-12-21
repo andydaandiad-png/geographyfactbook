@@ -971,3 +971,27 @@ kbd,.kbd{font:500 12px/1 Geist,system-ui,sans-serif;display:inline-block;min-wid
 @media(max-width:760px){.nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.nav a{flex:none}}
 .rtag{border:1px solid var(--line)!important;color:var(--mute)!important;border-radius:var(--r-sm)!important}
 :root{--_lightbox-backdrop-filter:none}
+
+/* daily country + quizzes */
+body:not(.guest) .guest-only{display:none}
+.linkish{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-weight:500}.linkish:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.shape{display:block;width:100%;height:auto}.shape path{fill:var(--ink)}
+.day{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:center}
+.day-shape{background:var(--paper2);border-radius:var(--r-in);padding:16px;min-height:240px;display:grid;place-items:center}
+.day h1{margin:0 0 8px}.day-play>p{margin:0 0 16px}
+.day-form{display:flex;gap:8px}.day-in{position:relative;flex:1;min-width:0}.day-in input{width:100%;height:44px;padding:0 12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-size:16px}
+.day-form .btn{min-height:44px}
+.day-sug{position:absolute;left:0;right:0;top:48px;z-index:15;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-in);box-shadow:0 8px 24px rgb(0 0 0/.12);padding:4px;overflow:hidden}
+.day-sug button{all:unset;display:block;box-sizing:border-box;width:100%;padding:8px 12px;border-radius:4px;cursor:pointer}.day-sug button:hover,.day-sug [aria-selected=true]{background:var(--paper2)}
+.day-rows{list-style:none;margin:12px 0;padding:0;display:grid;gap:4px}.day-rows li{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-in)}
+.day-rows li.hit{border-color:var(--accent)}.day-rows b{font-weight:500}.day-dir{display:inline-flex;align-items:center;gap:8px;color:var(--mute);font-variant-numeric:tabular-nums}.day-dir svg{width:16px;height:16px;flex:none}
+.day-end{display:flex;gap:16px;align-items:center}.day-end b{font-size:18px}.day-end p{margin:4px 0 0}
+.day .guest-only,.qz-end .guest-only{margin-top:16px}
+.quick.five{grid-template-columns:repeat(4,minmax(0,1fr))!important}.quick.five>:nth-child(1),.quick.five>:nth-child(4),.quick.five>:nth-child(5){grid-column:span 2!important}.quick.five>:nth-child(2),.quick.five>:nth-child(3){grid-column:auto!important}
+.day-link{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:24px;color:inherit;text-decoration:none}.day-link b,.qz b{display:block;font-size:18px;font-weight:500}
+.qz-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}.qz{color:inherit;text-decoration:none;padding:var(--tile-pad)!important}.qz:first-child{grid-column:span 2}.qz:hover,.day-link:hover{border-color:var(--n-400)}
+.qz-top h1{margin:0 0 8px}.qz-len{display:flex;gap:8px;margin:0 0 16px}.qz-link{display:block;margin-top:16px;color:var(--mute);font-size:14px}.qz-link .row{margin-top:8px;flex-wrap:nowrap}.qz-link input{flex:1;min-width:0;height:40px;padding:0 12px;border:1px solid var(--line);background:var(--paper2);color:var(--ink)}
+.qz-play{max-width:640px;margin:0 auto}.qz-q h1{font-size:24px!important;margin:16px 0 0}.qz-q .shape{max-width:400px;margin:0 auto}.qz-flag{display:block;margin:0 auto;border:1px solid var(--line);border-radius:4px;max-width:100%;height:auto}
+.qz-q .opts button{border-radius:var(--r-in)!important;min-height:52px}.qz-q .opts button:disabled{color:var(--ink);opacity:1;cursor:default}.qz-say{min-height:24px;margin:16px 0}.qz-q #qznext{width:100%}
+.qz-end h1{margin:8px 0}.qz-end h2{margin:32px 0 8px}
+@media(max-width:760px){.day{grid-template-columns:1fr;gap:16px}.day-shape{min-height:0}.day-shape .shape{max-height:220px}.quick.five{grid-template-columns:1fr 1fr!important}.quick.five>:nth-child(1){grid-column:span 2!important}.quick.five>:nth-child(4),.quick.five>:nth-child(5){grid-column:auto!important}.qz-grid{grid-template-columns:1fr 1fr}.qz-q .opts{grid-template-columns:1fr}}

@@ -18,7 +18,7 @@ export const onOverrides = fn => { listeners.add(fn); return () => listeners.del
 export const getOverrides = () => list;
 
 export const currentPage = page;
-export const pagePattern = h => h.replace(/^(country|state|city|continent|ocean|info|learn|learnc|deck|admin-account)-.+$/, '$1-*');
+export const pagePattern = h => h.replace(/^(country|state|city|continent|ocean|info|learn|learnc|deck|quiz|admin-account)-.+$/, '$1-*');
 const pagesNow = () => { const h = currentPage(); return new Set([h, pagePattern(h), '*']); };
 
 export function keyOf(el) {

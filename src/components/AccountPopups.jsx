@@ -13,6 +13,7 @@ import { Divider } from '@astryxdesign/core/Divider';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { useToast } from '@astryxdesign/core/Toast';
 import { supabase, signIn, signUp } from '../lib/supabase.js';
+import { endProgress } from '../lib/progress.js';
 import VerifiedName from './VerifiedName.jsx';
 import '../gate.css';
 
@@ -72,7 +73,10 @@ export function SignInGate() {
           <Text color="secondary">Studying, flashcards and Ask need a free account. No email needed. You sign in once on each device and stay signed in until you sign out.</Text>
         </Stack>
         <SignInForm startMode="up" />
-        <Button variant="tertiary" label="Back to the map" href="#explore" />
+        <Stack direction="horizontal" gap={2} wrap="wrap">
+          <Button variant="secondary" label="Play a quiz first" href="#quizzes" />
+          <Button variant="tertiary" label="Back to the map" href="#explore" />
+        </Stack>
       </Stack>
     </main>
   );
@@ -84,8 +88,8 @@ export function SignInDialog({ isOpen, onOpenChange, startMode = 'in' }) {
       <DialogHeader title="" onOpenChange={onOpenChange} />
       <Stack gap={5} paddingInline={2} paddingBlockEnd={2}>
         <Stack gap={1} hAlign="center">
-          <Heading level={2}>Sign in</Heading>
-          <Text color="secondary">Your level, progress and avatar follow you to any device.</Text>
+          <Heading level={2}>{startMode === 'up' ? 'Keep playing for free' : 'Sign in'}</Heading>
+          <Text color="secondary">{startMode === 'up' ? 'Make an account to save your XP and streak and play every quiz. No email needed.' : 'Your level, streak and decks follow you to any device.'}</Text>
         </Stack>
         {isOpen && <SignInForm startMode={startMode} onDone={() => onOpenChange(false)} />}
       </Stack>
@@ -97,7 +101,7 @@ export function AccountMenu({ anchor, isOpen, onOpenChange, profile }) {
   const toast = useToast();
   const ref = useRef(null);
   ref.current = anchor;
-  const out = async () => { onOpenChange(false); await supabase.auth.signOut(); toast({ body: 'Signed out' }); };
+  const out = async () => { onOpenChange(false); await endProgress(); await supabase.auth.signOut(); toast({ body: 'Signed out' }); };
   return (
     <Popover anchorRef={ref} isOpen={isOpen} onOpenChange={onOpenChange} placement="below" alignment="end" width={280}
       label="Account" hasLightDismiss hasEscapeDismiss presentation="adaptive"

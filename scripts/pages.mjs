@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { places, SITE, CONTINENT_IDS, OCEAN_IDS } from './places.mjs';
+import { places, SITE, CONTINENT_IDS, OCEAN_IDS, QUIZ_KINDS, QUIZ_AREAS, quizName } from './places.mjs';
 
 const root = path.resolve(import.meta.dirname, '..'), dist = path.join(root, 'dist');
 const json = f => JSON.parse(fs.readFileSync(path.join(root, 'public/data', f), 'utf8'));
@@ -68,6 +68,21 @@ const build = {
   explore: () => ({ desc: `Explore the world map and open any of ${list.length} countries and territories for its flag, capital, history and facts.`, trail: ['explore'], html: `<h1>Explore the world</h1>${byContinent}<section><h2>${link('oceans')}</h2>${oceanList}</section>` }),
   oceans: () => ({ desc: 'The Pacific, Atlantic, Indian, Southern and Arctic oceans: maps, depth, size and facts about each one.', trail: ['explore', 'oceans'], html: `${crumbs(['explore', 'oceans'])}<h1>The five oceans</h1><p>One connected world ocean covers about 71% of Earth. Geographers divide it into five.</p>${oceanList}` }),
 };
+const quizLinks = k => `<ul class="s-list">${QUIZ_AREAS.map(a => `<li>${link(`quiz-${k}-${a}`)}</li>`).join('')}</ul>`;
+function quiz(kind, area) {
+  const k = `quiz-${kind}-${area}`, name = quizName(kind, area), where = area === 'world' ? 'the world' : P['continent-' + area].n;
+  const cs = list.filter(c => (c.ind || c.un) && (area === 'world' || cid(c.cont) === area)).sort((a, b) => a.name.localeCompare(b.name));
+  const ask = { flags: `See a flag and pick the country it belongs to`, capitals: `See a country and pick its capital city`, shapes: `See an outline and pick the country` }[kind];
+  return {
+    desc: clip(`Free ${name.toLowerCase().replace(where.toLowerCase(), where)} quiz. ${ask}. Instant answers, plus a study list of all ${cs.length} countries and a link to share with a class.`), trail: ['quizzes', k],
+    html: `${crumbs(['quizzes', k])}<h1>${esc(name)} quiz</h1><p>${ask}. Multiple choice with instant answers. Teachers can share one link so a whole class gets the same questions.</p>
+<section><h2>Study list: ${cs.length} countries</h2><table>${cs.map(c => `<tr>${flags[c.cc] ? `<td><img src="/flags/${c.cc.toLowerCase()}.svg" width="40" height="30" loading="lazy" alt="Flag of ${esc(c.name)}"></td>` : '<td></td>'}<td>${link(ckey(c))}</td><td>${esc(c.cap.join(', '))}</td></tr>`).join('')}</table></section>
+<section><h2>More ${QUIZ_KINDS[kind].toLowerCase()} quizzes</h2>${quizLinks(kind)}</section>`,
+  };
+}
+build.daily = () => ({ desc: 'Guess the country from its shape in six tries. Each guess tells you how far away you are and which way to go. A new country every day, free.', trail: ['daily'], html: `<h1>Guess today’s country</h1><p>You see the outline of one country and get six guesses. After each guess you see how far away the answer is and which direction to look. There is a new country every day, and everyone gets the same one.</p><p>Want more practice? Try the ${link('quizzes', 'geography quizzes')}.</p>` });
+build.quizzes = () => ({ desc: 'Free geography quizzes for every continent: flags, capitals and country shapes. Share one link so a whole class gets the same questions.', trail: ['quizzes'], html: `<h1>Geography quizzes</h1><p>Flags, capitals and country shapes for the whole world or one continent.</p>${Object.keys(QUIZ_KINDS).map(k => `<section><h2>${QUIZ_KINDS[k]}</h2>${quizLinks(k)}</section>`).join('')}<p>${link('daily', 'Guess today’s country')}</p>` });
+for (const k in QUIZ_KINDS) for (const a of QUIZ_AREAS) build[`quiz-${k}-${a}`] = () => quiz(k, a);
 for (const id of CONTINENT_IDS) build['continent-' + id] = () => continent(id);
 for (const id of OCEAN_IDS) build['ocean-' + id] = () => ocean(id);
 for (const c of list) build[ckey(c)] = () => country(c);
@@ -75,7 +90,7 @@ for (const c of list) build[ckey(c)] = () => country(c);
 const shell = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
 for (const m of ['<!--head-->', '<!--static-->', '<title>geographyfactbook</title>']) if (shell.split(m).length !== 2) throw new Error('index.html must contain exactly one ' + m);
 const ld = o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
-const CSS = `#static{position:absolute;inset:0 0 auto 0;min-height:100vh;z-index:50;background:#fff;color:#0a0a0a;font:400 16px/1.6 Geist,system-ui,sans-serif}#static .s-in{max-width:1152px;margin:0 auto;padding:24px 16px 64px}#static h1{font-size:36px;font-weight:500;line-height:1.2;margin:16px 0}#static h2{font-size:24px;font-weight:500;margin:32px 0 8px}#static h3{font-size:16px;font-weight:500;margin:16px 0 4px}#static p{margin:0 0 12px;max-width:75ch}#static a{color:inherit}#static nav a{margin-right:16px}#static dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:24px 0}#static dl div{border:1px solid #e5e5e5;border-radius:8px;padding:16px}#static dt,.s-crumbs,.s-src{color:#737373;font-size:14px}#static dd{margin:0}#static img{border:1px solid #e5e5e5;border-radius:8px}#static .s-list{columns:180px;padding-left:20px}[data-mode=dark] #static{background:#0a0a0a;color:#fafafa}[data-mode=dark] #static dl div,[data-mode=dark] #static img{border-color:#262626}[data-mode=dark] #static :is(dt,.s-crumbs,.s-src){color:#a3a3a3}`;
+const CSS = `#static{position:absolute;inset:0 0 auto 0;min-height:100vh;z-index:50;background:#fff;color:#0a0a0a;font:400 16px/1.6 Geist,system-ui,sans-serif}#static .s-in{max-width:1152px;margin:0 auto;padding:24px 16px 64px}#static h1{font-size:36px;font-weight:500;line-height:1.2;margin:16px 0}#static h2{font-size:24px;font-weight:500;margin:32px 0 8px}#static h3{font-size:16px;font-weight:500;margin:16px 0 4px}#static p{margin:0 0 12px;max-width:75ch}#static a{color:inherit}#static nav a{margin-right:16px}#static dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:24px 0}#static dl div{border:1px solid #e5e5e5;border-radius:8px;padding:16px}#static dt,.s-crumbs,.s-src{color:#737373;font-size:14px}#static dd{margin:0}#static img{border:1px solid #e5e5e5;border-radius:8px}#static td{padding:6px 16px 6px 0}#static .s-list{columns:180px;padding-left:20px}[data-mode=dark] #static{background:#0a0a0a;color:#fafafa}[data-mode=dark] #static dl div,[data-mode=dark] #static img{border-color:#262626}[data-mode=dark] #static :is(dt,.s-crumbs,.s-src){color:#a3a3a3}`;
 
 let n = 0;
 for (const [key, pl] of Object.entries(P)) {
@@ -88,7 +103,7 @@ for (const [key, pl] of Object.entries(P)) {
 ${key === 'home' ? ld({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'geographyfactbook', url }) : ld({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: pg.trail.map((k, i) => ({ '@type': 'ListItem', position: i + 1, name: P[k].n, item: SITE + P[k].p })) })}
 <style>${CSS}</style>`;
   // An old "#..." link opens the app on another page, so this page's text is dropped straight away.
-  const body = `<div id="static"><div class="s-in"><nav>${link('home', 'geographyfactbook')}${link('explore')}${link('oceans')}</nav><main>${pg.html}</main></div></div><script>if(location.hash.length>1)document.getElementById('static').remove()</script>`;
+  const body = `<div id="static"><div class="s-in"><nav>${link('home', 'geographyfactbook')}${link('explore')}${link('quizzes')}${link('daily')}${link('oceans')}</nav><main>${pg.html}</main></div></div><script>if(location.hash.length>1)document.getElementById('static').remove()</script>`;
   const out = shell.replace('<title>geographyfactbook</title>', () => `<title>${esc(pl.t)}</title>`).replace('<!--head-->', () => head).replace('<!--static-->', () => body);
   const file = path.join(dist, pl.p, 'index.html');
   fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, out); n++;
