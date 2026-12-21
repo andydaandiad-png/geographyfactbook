@@ -3,7 +3,7 @@ import { Stack } from '@astryxdesign/core/Stack';
 import legacyMarkup from './legacyMarkup.js';
 import { loadLegacy } from './legacy.js';
 import Admin from './pages/Admin.jsx';
-import { SignInDialog, AccountMenu } from './components/AccountPopups.jsx';
+import { SignInDialog, SignInGate, AccountMenu } from './components/AccountPopups.jsx';
 import { supabase } from './lib/supabase.js';
 import { useAccount, applyLevelGrant } from './lib/useAccount.js';
 import { startTracking } from './lib/track.js';
@@ -20,10 +20,16 @@ export default function App() {
   const [signIn, setSignIn] = useState(false);
   const [menu, setMenu] = useState(false);
   const [anchor, setAnchor] = useState(null);
-  const { session, profile } = useAccount();
+  const { loading, session, profile } = useAccount();
+  const [wasIn, setWasIn] = useState(false);
 
+  // Visits are counted for everyone, signed in or not; the site itself loads only after sign-in.
+  useEffect(() => { startTracking(); }, []);
   useEffect(() => {
-    loadLegacy(); startTracking(); startOverrides();
+    if (session) { setWasIn(true); loadLegacy(); startOverrides(); }
+    else if (wasIn) location.reload(); // signed out: back to the sign-in screen with a clean page
+  }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
     const on = () => setHash(current());
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
@@ -53,10 +59,13 @@ export default function App() {
     btn.setAttribute('aria-label', name ? `Account: ${name}` : 'Sign in');
     btn.title = name ? name : 'Sign in';
     return () => btn.removeEventListener('click', click);
-  }, [session, profile]);
+  }, [session, profile, loading]);
 
   const Page = pageFor(hash);
   useEffect(() => { document.body.classList.toggle('react-page', !!Page); if (Page) scrollTo(0, 0); }, [Page]);
+  useEffect(() => { document.body.classList.toggle('gated', !!supabase && !loading && !session); }, [loading, session]);
+  if (supabase && loading) return null;
+  if (supabase && !session) return <SignInGate />;
   return (
     <>
       <div className="legacy-root" dangerouslySetInnerHTML={{ __html: legacyMarkup }} />

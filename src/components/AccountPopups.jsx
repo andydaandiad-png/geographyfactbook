@@ -14,6 +14,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { useToast } from '@astryxdesign/core/Toast';
 import { supabase, signIn, signUp } from '../lib/supabase.js';
 import VerifiedName from './VerifiedName.jsx';
+import '../gate.css';
 
 const PIN = (
   <svg className="acct-mark" viewBox="0 0 64 64" aria-hidden="true">
@@ -22,48 +23,70 @@ const PIN = (
   </svg>
 );
 
-export function SignInDialog({ isOpen, onOpenChange, startMode = 'in' }) {
+// The sign-in / create-account form, used by the welcome screen and the popup.
+function SignInForm({ startMode = 'up', onDone, autoFocus = true }) {
   const toast = useToast();
   const [mode, setMode] = useState(startMode);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (isOpen) { setMode(startMode); setError(''); setPassword(''); } }, [isOpen, startMode]);
 
   const submit = async () => {
     if (!username || !password || busy) return;
     setError(''); setBusy(true);
     try {
       mode === 'in' ? await signIn(username, password) : await signUp(username, password);
-      onOpenChange(false);
+      onDone?.();
       toast({ body: mode === 'in' ? `Signed in as ${username.toLowerCase()}` : `Account created: ${username.toLowerCase()}` });
-    } catch (e) { setError(e.message); }
-    setBusy(false);
+    } catch (e) { setError(e.message); setBusy(false); }
   };
 
+  return (
+    <Stack gap={5}>
+      <SegmentedControl label="Account" layout="fill" value={mode} onChange={v => { setMode(v); setError(''); }}>
+        <SegmentedControlItem value="up" label="Create account" />
+        <SegmentedControlItem value="in" label="Sign in" />
+      </SegmentedControl>
+      {error && <Banner status="error" title={error} />}
+      <Stack gap={3}>
+        <TextInput label="Username" value={username} onChange={setUsername} hasAutoFocus={autoFocus}
+          description={mode === 'up' ? '3–20 letters, numbers or underscores. Don’t use your real name.' : undefined} />
+        <TextInput label="Password" type="password" value={password} onChange={setPassword} onEnter={submit}
+          description={mode === 'up' ? 'At least 8 characters. There’s no reset, so keep it safe.' : undefined} />
+      </Stack>
+      <Button variant="primary" size="lg" label={mode === 'in' ? 'Sign in' : 'Create account'} isLoading={busy}
+        isDisabled={!username || !password} onClick={submit} />
+    </Stack>
+  );
+}
+
+// Shown instead of the site until you sign in. You stay signed in on this device until you sign out.
+export function SignInGate() {
+  return (
+    <main className="gate">
+      <Stack gap={6} className="gate-box">
+        <Stack gap={2}>
+          <Stack direction="horizontal" gap={2} vAlign="center">{PIN}<Text weight="medium">geographyfactbook</Text></Stack>
+          <Heading level={1}>Sign in to geographyfactbook</Heading>
+          <Text color="secondary">Make a free account to use the site. No email needed. You only sign in once on each device and stay signed in until you sign out.</Text>
+        </Stack>
+        <SignInForm startMode="up" />
+      </Stack>
+    </main>
+  );
+}
+
+export function SignInDialog({ isOpen, onOpenChange, startMode = 'in' }) {
   return (
     <Dialog isOpen={isOpen} onOpenChange={onOpenChange} width={420} purpose="form">
       <DialogHeader title="" onOpenChange={onOpenChange} />
       <Stack gap={5} paddingInline={2} paddingBlockEnd={2}>
         <Stack gap={1} hAlign="center">
-          <Heading level={2}>{mode === 'in' ? 'Sign in' : 'Create account'}</Heading>
-          <Text color="secondary">{mode === 'in' ? 'Your level, progress and avatar follow you to any device.' : 'Free, and no email needed.'}</Text>
+          <Heading level={2}>Sign in</Heading>
+          <Text color="secondary">Your level, progress and avatar follow you to any device.</Text>
         </Stack>
-        <SegmentedControl label="Account" layout="fill" value={mode} onChange={v => { setMode(v); setError(''); }}>
-          <SegmentedControlItem value="in" label="Sign in" />
-          <SegmentedControlItem value="up" label="Create account" />
-        </SegmentedControl>
-        {error && <Banner status="error" title={error} />}
-        <Stack gap={3}>
-          <TextInput label="Username" value={username} onChange={setUsername} hasAutoFocus
-            description={mode === 'up' ? '3–20 letters, numbers or underscores. Don’t use your real name.' : undefined} />
-          <TextInput label="Password" type="password" value={password} onChange={setPassword} onEnter={submit}
-            description={mode === 'up' ? 'At least 8 characters. There’s no reset, so keep it safe.' : undefined} />
-        </Stack>
-        <Button variant="primary" size="lg" label={mode === 'in' ? 'Sign in' : 'Create account'} isLoading={busy}
-          isDisabled={!username || !password} onClick={submit} />
-        <Text color="secondary" size="sm" className="acct-note">Accounts are optional. Everything works without one.</Text>
+        {isOpen && <SignInForm startMode={startMode} onDone={() => onOpenChange(false)} />}
       </Stack>
     </Dialog>
   );
