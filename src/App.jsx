@@ -8,18 +8,18 @@ import { supabase } from './lib/supabase.js';
 import { useAccount, applyLevelGrant } from './lib/useAccount.js';
 import { startTracking } from './lib/track.js';
 import { startOverrides } from './lib/overrides.js';
+import { page, nav } from './lib/router.js';
 import EditMode from './components/EditMode.jsx';
 import Ask from './pages/Ask.jsx';
 
 // Pages ported to React. Everything else still runs from public/legacy until it is ported.
 const pageFor = h => (/^admin(-accounts|-edit|-account-[0-9a-f-]{36})?$/.test(h) ? Admin : h === 'ask' ? Ask : null);
-const current = () => decodeURIComponent(location.hash.slice(1));
 // Reading pages (home, map, countries, places, lessons) are open to everyone so search engines can find them.
 // Studying, flashcards, Ask, the locker and admin need an account.
 const needsAccount = h => /^(study|session|cards|deck|check|ask|locker|admin)(-|$)/.test(h);
 
 export default function App() {
-  const [hash, setHash] = useState(current);
+  const [hash, setHash] = useState(page);
   const [signIn, setSignIn] = useState(false);
   const [menu, setMenu] = useState(false);
   const [anchor, setAnchor] = useState(null);
@@ -33,16 +33,15 @@ export default function App() {
     else if (wasIn) location.reload(); // signed out: start again with a clean page
   }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const on = () => setHash(current());
-    addEventListener('hashchange', on);
-    return () => removeEventListener('hashchange', on);
+    const on = () => setHash(page());
+    addEventListener('lg:nav', on);
+    return () => removeEventListener('lg:nav', on);
   }, []);
 
   // Old #account links open the sign-in popup over the page you were on.
   useEffect(() => {
     if (hash !== 'account') return;
-    history.replaceState(null, '', '#home'); setHash('home');
-    dispatchEvent(new HashChangeEvent('hashchange'));
+    nav('home', { replace: true });
     if (supabase) session ? setMenu(true) : setSignIn(true);
   }, [hash, session]);
 

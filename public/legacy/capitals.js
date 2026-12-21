@@ -65,7 +65,7 @@ function place(k,x0,y0,w,h){
 // ---------- map data ----------
 let landReady=false;
 async function loadLand(){
- try{const r=await fetch("data/world-capitals.json");const reader=r.body.getReader();let got=0,chunks=[];
+ try{const r=await fetch("/data/world-capitals.json");const reader=r.body.getReader();let got=0,chunks=[];
   for(;;){const {done,value}=await reader.read();if(done)break;chunks.push(value);got+=value.length;$("loading").textContent=`Loading map… ${(got/1048576).toFixed(1)} MB`}
   const txt=new TextDecoder().decode(await new Blob(chunks).arrayBuffer());const rows=JSON.parse(txt);
   $("land").innerHTML=rows.map(([id,n,d])=>`<path data-id="${esc(id)}" d="${d}"/>`).join("");landReady=true;$("loading").hidden=true;paintLand();refreshMarks()}

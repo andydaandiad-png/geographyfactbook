@@ -39,13 +39,13 @@ async function getJSON(url, onProg) {
 }
 function loadDeep(cont) {
   const f = cslug(cont);
-  if (!D.deepP[f]) D.deepP[f] = getJSON(`data/deep-${f}.json`).then(d => { Object.assign(D.deep, d); return d; });
+  if (!D.deepP[f]) D.deepP[f] = getJSON(`/data/deep-${f}.json`).then(d => { Object.assign(D.deep, d); return d; });
   return D.deepP[f];
 }
 const loadAllDeep = () => Promise.all(CONT.map(c => loadDeep(c.name)));
 let w50P;
 function load50() {
-  if (!w50P) w50P = getJSON('data/world-50m.json').then(w => {
+  if (!w50P) w50P = getJSON('/data/world-50m.json').then(w => {
     D.w50 = w; D.f50 = topojson.feature(w, w.objects.countries).features;
     for (const f of D.f50) { const c = D.n3[String(f.id).padStart(3, '0')]; if (c) { f.cc = c.cc; D.f50cc[c.cc] = f; } }
     return D.f50;
@@ -53,7 +53,7 @@ function load50() {
   return w50P;
 }
 let oceanP;
-const loadOceans = () => oceanP || (oceanP = getJSON('data/oceans.json').then(o => (D.oceans = o)));
+const loadOceans = () => oceanP || (oceanP = getJSON('/data/oceans.json').then(o => (D.oceans = o)));
 
 function flag(cc, w = 40, h = 30, cls = 'fl') {
   const c = D.cc[cc];
@@ -61,7 +61,7 @@ function flag(cc, w = 40, h = 30, cls = 'fl') {
 }
 async function loadFlags() {
   try {
-    const f = await getJSON('data/flags.json');
+    const f = await getJSON('/data/flags.json');
     for (const [k, svg] of Object.entries(f)) D.flagUrl[k] = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
     $$('img[data-fl]').forEach(i => { const u = D.flagUrl[i.dataset.fl]; if (u) i.src = u; });
   } catch (e) { console.warn('flags', e); }
@@ -137,18 +137,18 @@ const routes = [
 ];
 let navTok = 0;
 function route() {
-  const h = decodeURIComponent(location.hash.slice(1)) || 'home';
+  const h = __nav.page();
   cleanups.forEach(f => { try { f(); } catch {} }); cleanups = [];
   const tok = ++navTok; const live = () => tok === navTok;
   if (/^(account|ask|admin(-.+)?)$/.test(h)) { setNav(h); return; } // React pages (src/pages)
   for (const [re, fn] of routes) { const m = h.match(re); if (m) { setNav(h); window.scrollTo(0, 0); fn(...m.slice(1), live); return; } }
-  location.hash = 'home';
+  __nav.nav('home', { replace: true });
 }
 function setNav(h) {
   const top = h.startsWith('admin') ? 'admin' : h === 'ask' ? 'ask' : h === 'account' || h === 'locker' ? '' : h.startsWith('study') || h === 'session' ? 'study' : h.startsWith('cards') || h.startsWith('deck') ? 'cards' : h === 'home' ? 'home' : 'explore';
   $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === top));
 }
-const go = h => { if (location.hash.slice(1) === h) route(); else location.hash = h; };
+const go = h => { if (__nav.page() === h) route(); else __nav.nav(h); };
 
 /* ================= search ================= */
 let IDX = null, idxP = null;
@@ -684,7 +684,7 @@ const studyTabs = on => `<div class="study-top"><h1 class="page-h">Study</h1><na
 let capP = null;
 function viewCapitals(live) {
   app.innerHTML = `${studyTabs('map')}<div id="wcap" class="wcap"><p class="mute">Loading…</p></div>`;
-  capP = capP || new Promise((ok, no) => { const s = document.createElement('script'); s.src = `legacy/capitals.js?v=${window.__lgBuild || ''}`; s.onload = ok; s.onerror = () => { capP = null; no(); }; document.body.appendChild(s); });
+  capP = capP || new Promise((ok, no) => { const s = document.createElement('script'); s.src = `/legacy/capitals.js?v=${window.__lgBuild || ''}`; s.onload = ok; s.onerror = () => { capP = null; no(); }; document.body.appendChild(s); });
   capP.then(() => {
     if (!live()) return;
     const host = $('#wcap'); host.innerHTML = '';
@@ -1074,7 +1074,7 @@ function sectionPage(key, head, secs, live) {
   secs.forEach((s, i) => {
     const qs = s.qs(); $('#secs').insertAdjacentHTML('beforeend', secHTML(i, s, qs, done()[i])); const el = $('#sec-' + i);
     $$('.lsec-b .md, .lsec-b p', el).forEach(m => m.dataset.place = s.place || PLACE);
-    $('.sc-start', el).onclick = () => { CHECK = { key, i, title: s.title, qs, place: s.place || PLACE, back: location.hash.slice(1), total }; go('check'); };
+    $('.sc-start', el).onclick = () => { CHECK = { key, i, title: s.title, qs, place: s.place || PLACE, back: __nav.page(), total }; go('check'); };
   });
   bar(); try { linkTerms(app, PLACE); } catch {}
   if (CHECK?.key === key) setTimeout(() => document.getElementById('sec-' + CHECK.i)?.scrollIntoView({ block: 'center' }), 60);
@@ -1249,7 +1249,7 @@ function openPack() {
   const ov = document.createElement('div'); ov.className = 'pk-ov'; ov.style.setProperty('--rc', rcol);
   ov.innerHTML = `<div class="pk-stage"><div class="pk-rays"></div><button class="pk" type="button" aria-label="Open pack"><span class="pk-foil"></span><span class="pk-logo">geography<span>factbook</span></span><span class="pk-name">Atlas pack</span><span class="pk-tap">Tap to open</span></button><div class="pk-card" hidden>${itemArt(it)}</div><div class="pk-info" hidden><span class="pk-r">${rname}</span><h2>${esc(it.name)}</h2><p class="mute">${dup ? 'Duplicate: +20 XP instead.' : it.type === 'card' ? 'New card. Use it as your profile picture.' : 'New item for your locker.'}</p><div class="row" style="justify-content:center"><button class="btn" id="pkdone">Done</button>${!dup ? '<button class="btn" id="pkeq">Equip</button>' : ''}${packsLeft() ? `<button class="btn pri" id="pkmore">Open another (${packsLeft()})</button>` : ''}</div></div></div>`;
   document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('show'));
-  const close = () => { ov.classList.remove('show'); setTimeout(() => ov.remove(), 300); renderMe(); if (location.hash === '#locker') route(); };
+  const close = () => { ov.classList.remove('show'); setTimeout(() => ov.remove(), 300); renderMe(); if (__nav.page() === 'locker') route(); };
   const reveal = () => {
     const pk = $('.pk', ov); if (pk.classList.contains('go')) return; pk.classList.add('go');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1500,7 +1500,7 @@ new MutationObserver(() => linkTerms(app, PLACE)).observe(app, { childList: true
 
 /* ================= MORE INFO ================= */
 const infoP = {};
-const loadInfo = cc => infoP[cc] || (infoP[cc] = fetch(`data/info/${cc}.json`).then(r => r.ok ? r.json() : []).catch(() => []));
+const loadInfo = cc => infoP[cc] || (infoP[cc] = fetch(`/data/info/${cc}.json`).then(r => r.ok ? r.json() : []).catch(() => []));
 function viewInfo(code) { go('country-' + code); }
 async function infoBlock(el, c, live) {
   const info = await loadInfo(c.cc); if (!live()) return;
@@ -1610,15 +1610,16 @@ function cardModal(front, back) {
   try {
     const bar = $('#loadbar'), txt = $('#loadtxt');
     let a = 0, b = 0; const upd = () => { bar.style.width = Math.min(100, (a + b) / (115000 + 108000) * 100) + '%'; };
-    const [list, w] = await Promise.all([getJSON('data/countries.json', n => { a = n; upd(); }), getJSON('data/world-110m.json', n => { b = n; upd(); })]);
+    const [list, w] = await Promise.all([getJSON('/data/countries.json', n => { a = n; upd(); }), getJSON('/data/world-110m.json', n => { b = n; upd(); })]);
     D.list = list;
     for (const c of list) { D.cc[c.cc] = c; D.c3[c.c3] = c; if (c.n3) D.n3[c.n3] = c; }
     D.w110 = w; D.f110 = topojson.feature(w, w.objects.countries).features;
     for (const f of D.f110) { const c = D.n3[String(f.id).padStart(3, '0')]; if (c) f.cc = c.cc; }
     txt.textContent = 'Ready';
     buildItems(); renderMe();
-    window.addEventListener('hashchange', route);
+    window.addEventListener('lg:nav', route);
     route();
+    document.getElementById('static')?.remove(); // the plain-text copy of this page (scripts/pages.mjs)
     loadFlags();
   } catch (e) {
     console.error(e);

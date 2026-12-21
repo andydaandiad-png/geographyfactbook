@@ -1,4 +1,5 @@
 import { supabase } from './supabase.js';
+import { page as currentPage } from './router.js';
 import tzCountry from './tzCountry.js';
 
 // Counts visits for the admin Usage overview. Stores only a random visitor id,
@@ -14,9 +15,9 @@ export function startTracking() {
   let c = null;
   try { c = tzCountry[Intl.DateTimeFormat().resolvedOptions().timeZone] || null; } catch {}
   const send = p => supabase.rpc('track', { v, p, c }).then(() => {}, () => {});
-  const page = () => send((decodeURIComponent(location.hash.slice(1)) || 'home').slice(0, 120));
+  const page = () => send(currentPage().slice(0, 120));
   page();
-  addEventListener('hashchange', page);
+  addEventListener('lg:nav', page);
   setInterval(() => { if (document.visibilityState === 'visible') send(null); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') send(null); });
   } catch { /* counting must never break the site */ }

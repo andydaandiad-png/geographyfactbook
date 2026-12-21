@@ -1,4 +1,5 @@
 import { supabase } from './supabase.js';
+import { page } from './router.js';
 
 // Edits the owner made in edit mode (table site_overrides), applied to the page for every visitor.
 // Each element of the legacy page gets a stable key (data-ovp) the first time it is seen:
@@ -8,7 +9,7 @@ const ROOT_SEL = '.legacy-root';
 const SKIP = '#edit-ui, #edit-pencil, script, style, svg *';
 const STYLE_KEYS = { color: 'color', bg: 'backgroundColor', size: 'fontSize', weight: 'fontWeight', align: 'textAlign', radius: 'borderRadius' };
 const INLINE = new Set(['B', 'I', 'EM', 'STRONG', 'SMALL', 'SPAN', 'BR', 'SUP', 'SUB', 'U', 'MARK']);
-const SAFE_URL = /^(https?:\/\/|#|mailto:)/i;
+const SAFE_URL = /^(https?:\/\/|#|\/(?!\/)|mailto:)/i;
 
 let list = [];
 let started = false;
@@ -16,7 +17,7 @@ const listeners = new Set();
 export const onOverrides = fn => { listeners.add(fn); return () => listeners.delete(fn); };
 export const getOverrides = () => list;
 
-export const currentPage = () => decodeURIComponent(location.hash.slice(1)) || 'home';
+export const currentPage = page;
 export const pagePattern = h => h.replace(/^(country|state|city|continent|ocean|info|learn|learnc|deck|admin-account)-.+$/, '$1-*');
 const pagesNow = () => { const h = currentPage(); return new Set([h, pagePattern(h), '*']); };
 
@@ -96,7 +97,7 @@ export function startOverrides() {
     clearInterval(wait);
     new MutationObserver(muts => { if (muts.some(m => !(m.target.closest && m.target.closest(SKIP)))) kick(); }).observe(root, { childList: true, subtree: true });
   }, 100);
-  addEventListener('hashchange', kick);
+  addEventListener('lg:nav', kick);
   // other visitors see the owner's edits as soon as they are saved
   try { supabase.channel('site-overrides').on('postgres_changes', { event: '*', schema: 'public', table: 'site_overrides' }, () => load()).subscribe(); } catch {}
 }

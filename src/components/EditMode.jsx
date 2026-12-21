@@ -52,7 +52,7 @@ export default function EditMode() {
   useEffect(() => { try { sessionStorage.setItem('lg.editing', on ? '1' : ''); } catch {} document.body.classList.toggle('editing', on); if (!on) setSel(null); }, [on]);
   useEffect(() => { document.body.classList.toggle('show-hidden', on && showHidden); }, [on, showHidden]);
   useEffect(() => onOverrides(() => bump(n => n + 1)), []);
-  useEffect(() => { const f = () => setSel(null); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { const f = () => setSel(null); addEventListener('lg:nav', f); return () => removeEventListener('lg:nav', f); }, []);
 
   const pageFor = useCallback(el => {
     if (scope === 'site' || (el && el.closest('.top'))) return '*';
@@ -219,7 +219,7 @@ export default function EditMode() {
                 {sel.tagName === 'A' && (
                   <Stack direction="horizontal" gap={1} vAlign="end">
                     <TextInput label="Link goes to" value={href} onChange={setHref} size="sm" />
-                    <Button size="sm" label="Save" isDisabled={busy || !/^(https?:\/\/|#|mailto:)/i.test(href)} onClick={() => run(() => saveOverride(pageFor(sel), keyOf(sel), 'href', { href }), 'Saved')} />
+                    <Button size="sm" label="Save" isDisabled={busy || !/^(https?:\/\/|#|\/(?!\/)|mailto:)/i.test(href)} onClick={() => run(() => saveOverride(pageFor(sel), keyOf(sel), 'href', { href }), 'Saved')} />
                   </Stack>
                 )}
                 {sel.tagName === 'IMG' && (

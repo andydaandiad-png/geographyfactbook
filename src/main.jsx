@@ -1,3 +1,4 @@
+import './lib/router.js'; // first: settles the address before anything reads it
 import { createRoot } from 'react-dom/client';
 import '@astryxdesign/core/reset.css';
 import '@astryxdesign/core/astryx.css';
