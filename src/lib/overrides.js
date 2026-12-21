@@ -83,7 +83,7 @@ export function resetApplied() {
 
 async function load() {
   const { data } = await supabase.from('site_overrides').select('id,page,target,kind,value,created_at,updated_at').order('created_at');
-  if (data) { const had = list.length; list = data; if (had) resetApplied(); else applyOverrides(); listeners.forEach(f => f(list)); }
+  if (Array.isArray(data)) { const had = list.length; list = data; if (had) resetApplied(); else applyOverrides(); listeners.forEach(f => f(list)); }
 }
 
 export function startOverrides() {

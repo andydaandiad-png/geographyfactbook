@@ -64,14 +64,15 @@ function SignInForm({ startMode = 'up', onDone, autoFocus = true }) {
 // Shown instead of the site until you sign in. You stay signed in on this device until you sign out.
 export function SignInGate() {
   return (
-    <main className="gate">
+    <main className="gate" role="dialog" aria-modal="true" aria-label="Sign in">
       <Stack gap={6} className="gate-box">
         <Stack gap={2}>
           <Stack direction="horizontal" gap={2} vAlign="center">{PIN}<Text weight="medium">geographyfactbook</Text></Stack>
-          <Heading level={1}>Sign in to geographyfactbook</Heading>
-          <Text color="secondary">Make a free account to use the site. No email needed. You only sign in once on each device and stay signed in until you sign out.</Text>
+          <Heading level={1}>Sign in to keep going</Heading>
+          <Text color="secondary">Studying, flashcards and Ask need a free account. No email needed. You sign in once on each device and stay signed in until you sign out.</Text>
         </Stack>
         <SignInForm startMode="up" />
+        <Button variant="tertiary" label="Back to the map" href="#explore" />
       </Stack>
     </main>
   );

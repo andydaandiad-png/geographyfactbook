@@ -3,3 +3,5 @@
 .gate-box{width:min(420px,100%)}
 .gate .acct-mark{width:24px;height:24px;color:#15803d}
 :root[data-mode=dark] .gate .acct-mark{color:#4ade80}
+.gate{position:fixed;inset:0;z-index:2147483000;background:var(--bg,Canvas);overflow:auto}
+body.gated{overflow:hidden}
