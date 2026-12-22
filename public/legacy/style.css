@@ -1071,7 +1071,7 @@ main,.react-main{padding-bottom:40px}
 .react-main .astryx-segmented-control-item{min-height:36px}
 .adm .astryx-tab-strip{overflow:visible}.adm .astryx-tab-strip button.astryx-tab{min-height:44px}
 .adm-select{width:100%;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-in);background:var(--paper);color:var(--ink)}
-.ov-stats{display:grid!important;grid-template-columns:1fr 1fr}.ov-stats>:first-child{grid-column:1/-1}
+.ov-stats{display:grid!important;grid-template-columns:1fr 1fr}
 .ov-tables>*{flex-basis:100%}.ov-tables td{height:44px}.ov-tables td a{display:block;padding:12px 0;margin:-12px 0}
 .adm-find>*{width:100%}
 .adm-find .astryx-segmented-control{display:flex;width:100%}.adm-find .astryx-segmented-control-item{flex:1 1 auto;padding-inline:4px}
@@ -1090,3 +1090,4 @@ main,.react-main{padding-bottom:40px}
 .adm-add{align-items:flex-end}.adm-add>button{min-height:42px}
 }
 :root[data-mode=dark] .ov-bar.on{fill:var(--accent)}
+@media(min-width:761px){.ov-stats{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}

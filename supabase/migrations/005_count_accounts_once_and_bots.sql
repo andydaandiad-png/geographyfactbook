@@ -1,0 +1,3 @@
+-- Each account counts as one visitor on all its devices; bots get their own totals.
+-- Applied as migration count_accounts_once_and_bots (full SQL in the Supabase dashboard > Database > Migrations):
+-- adds visits.user_id and visitor_people.user_id, and updates track() and site_range().

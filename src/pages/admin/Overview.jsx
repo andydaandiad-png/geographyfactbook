@@ -90,11 +90,14 @@ export default function Overview() {
               <Heading level={1} className="stat-num">{fmt(data.views)}</Heading>
             </Stack>
             <Stack gap={1}>
-              <Text color="secondary" size="sm">Visitors, {R[1].toLowerCase()}</Text>
+              <Text color="secondary" size="sm">{phone ? 'Visitors' : `Visitors, ${R[1].toLowerCase()}`}</Text>
               <Heading level={3} className="stat-num">{fmt(data.users)}</Heading>
             </Stack>
+            {data.robots != null && <Stack gap={1}>
+              <Text color="secondary" size="sm">{phone ? 'Bots' : `Bots, ${R[1].toLowerCase()}`}</Text>
+              <Heading level={3} className="stat-num">{fmt(data.robots)}</Heading>
+            </Stack>}
           </Stack>
-          {data.robots != null && <Text color="secondary" size="sm">Not counted: {fmt(data.robots)} likely robot{data.robots === 1 ? '' : 's'}, such as search engines, that opened a page and never touched it.</Text>}
           {data.range === range && series.length ? (
             <Stack gap={1}>
               <svg viewBox={`0 0 ${W} 60`} width="100%" height={phone ? 180 : 220} role="img" aria-label={`Page views per ${R[4]}, ${R[1].toLowerCase()}`} preserveAspectRatio="none">
@@ -111,8 +114,9 @@ export default function Overview() {
 
       <Stack direction="horizontal" gap={3} wrap="wrap" className="ov-stats">
         <Stat label="Active users right now" value={data.online} note="People on the site in the last 2 minutes, you included" isLive />
-        <Stat label="Total page views ever" value={data.totalViews} note="Since counting started Dec 17, 2026" />
-        <Stat label="Total visitors ever" value={data.totalUsers} note={data.totalStaff ? `${fmt(data.totalStaff)} of these ${data.totalStaff === 1 ? 'is an admin' : 'are admins'}. One person on two devices counts twice.` : 'One person on two devices counts twice.'} />
+        <Stat label="Total page views ever" value={data.totalViews} note="By people, since counting started Dec 17, 2026" />
+        <Stat label="Total visitors ever" value={data.totalUsers} note="People only, you included. An account counts once on all its devices." />
+        {data.totalRobots != null && <Stat label="Bot visitors ever" value={data.totalRobots} note="Likely search engines and other robots. Not in the other numbers." />}
       </Stack>
 
       <Stack direction="horizontal" gap={3} wrap="wrap" className="ov-tables">
