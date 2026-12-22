@@ -94,6 +94,7 @@ export default function Overview() {
               <Heading level={3} className="stat-num">{fmt(data.users)}</Heading>
             </Stack>
           </Stack>
+          {data.robots != null && <Text color="secondary" size="sm">Not counted: {fmt(data.robots)} likely robot{data.robots === 1 ? '' : 's'}, such as search engines, that opened a page and never touched it.</Text>}
           {data.range === range && series.length ? (
             <Stack gap={1}>
               <svg viewBox={`0 0 ${W} 60`} width="100%" height={phone ? 180 : 220} role="img" aria-label={`Page views per ${R[4]}, ${R[1].toLowerCase()}`} preserveAspectRatio="none">
@@ -109,9 +110,9 @@ export default function Overview() {
       </Card>
 
       <Stack direction="horizontal" gap={3} wrap="wrap" className="ov-stats">
-        <Stat label="Active users right now" value={data.online} note="On the site in the last 2 minutes" isLive />
+        <Stat label="Active users right now" value={data.online} note="People on the site in the last 2 minutes, you included" isLive />
         <Stat label="Total page views ever" value={data.totalViews} note="Since counting started Dec 17, 2026" />
-        <Stat label="Total visitors ever" value={data.totalUsers} note="Since counting started Dec 17, 2026" />
+        <Stat label="Total visitors ever" value={data.totalUsers} note={data.totalStaff ? `${fmt(data.totalStaff)} of these ${data.totalStaff === 1 ? 'is an admin' : 'are admins'}. One person on two devices counts twice.` : 'One person on two devices counts twice.'} />
       </Stack>
 
       <Stack direction="horizontal" gap={3} wrap="wrap" className="ov-tables">

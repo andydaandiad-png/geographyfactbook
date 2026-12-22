@@ -14,8 +14,18 @@ export function startTracking() {
   catch { v = uuid(); }
   let c = null;
   try { c = tzCountry[Intl.DateTimeFormat().resolvedOptions().timeZone] || null; } catch {}
-  const send = p => supabase.rpc('track', { v, p, c }).then(() => {}, () => {});
+  // Robots load pages but never touch them. A visitor counts as a person after a real tap, scroll, key press or mouse move.
+  let h = false; try { h = localStorage.getItem('lg.person') === '1'; } catch {}
+  const signs = ['pointerdown', 'pointermove', 'touchstart', 'wheel', 'keydown'];
+  const person = e => {
+    if (!e.isTrusted) return;
+    signs.forEach(t => removeEventListener(t, person, true));
+    if (h) return; h = true; try { localStorage.setItem('lg.person', '1'); } catch {}
+    send(null);
+  };
+  const send = p => supabase.rpc('track', { v, p, c, h }).then(() => {}, () => {});
   const page = () => send(currentPage().slice(0, 120));
+  signs.forEach(t => addEventListener(t, person, { capture: true, passive: true }));
   page();
   addEventListener('lg:nav', page);
   setInterval(() => { if (document.visibilityState === 'visible') send(null); }, 60000);
