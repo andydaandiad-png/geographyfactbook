@@ -8,6 +8,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Table } from '@astryxdesign/core/Table';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { supabase } from '../../lib/supabase.js';
+import { usePhone } from '../../lib/usePhone.js';
 
 // Visitor numbers come from the site's own counter (Supabase functions site_range),
 // so no Google sign-in is needed. Google Analytics still runs alongside it.
@@ -47,6 +48,7 @@ function barLabel(t, step) {
 
 export default function Overview() {
   const [range, setRange] = useState(() => (RANGES.some(r => r[0] === store.get('lg.admrange')) ? store.get('lg.admrange') : '30d'));
+  const phone = usePhone();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -70,13 +72,17 @@ export default function Overview() {
   const last = series[series.length - 1];
   return (
     <Stack gap={4}>
-      <div className="range-pick">
+      {phone ? (
+        <select className="adm-select" aria-label="Time range" value={range} onChange={e => pick(e.target.value)}>
+          {RANGES.map(r => <option key={r[0]} value={r[0]}>{r[1]}</option>)}
+        </select>
+      ) : <div className="range-pick">
         <SegmentedControl label="Time range" value={range} onChange={pick} size="sm">
           {RANGES.map(r => <SegmentedControlItem key={r[0]} value={r[0]} label={r[1]} />)}
         </SegmentedControl>
-      </div>
+      </div>}
 
-      <Card padding={6} className="ov-spot">
+      <Card padding={phone ? 4 : 6} className="ov-spot">
         <Stack gap={4}>
           <Stack direction="horizontal" gap={6} wrap="wrap" vAlign="end">
             <Stack gap={1}>
@@ -90,11 +96,11 @@ export default function Overview() {
           </Stack>
           {data.range === range && series.length ? (
             <Stack gap={1}>
-              <svg viewBox={`0 0 ${W} 60`} width="100%" height="220" role="img" aria-label={`Page views per ${R[4]}, ${R[1].toLowerCase()}`} preserveAspectRatio="none">
+              <svg viewBox={`0 0 ${W} 60`} width="100%" height={phone ? 180 : 220} role="img" aria-label={`Page views per ${R[4]}, ${R[1].toLowerCase()}`} preserveAspectRatio="none">
                 {series.map((d, i) => <rect key={d.t} x={i * 10 + 1} width="8" y={60 - (d.views / max) * 58} height={Math.max(0.4, (d.views / max) * 58)} rx="1" className={d === last ? 'ov-bar on' : 'ov-bar'}><title>{`${barLabel(d.t, R[3])}: ${fmt(d.views)} views, ${fmt(d.users)} visitors`}</title></rect>)}
               </svg>
-              <Stack direction="horizontal" hAlign="between">
-                <Text size="sm" color="secondary">{barLabel(series[0].t, R[3])}</Text>
+              <Stack direction={phone ? 'vertical' : 'horizontal'} hAlign={phone ? 'start' : 'between'}>
+                <Text size="sm" color="secondary">{phone ? `From ${barLabel(series[0].t, R[3])}` : barLabel(series[0].t, R[3])}</Text>
                 <Text size="sm" color="secondary">One bar per {R[4]}. The highlighted bar is the current {R[4]}.</Text>
               </Stack>
             </Stack>
@@ -102,7 +108,7 @@ export default function Overview() {
         </Stack>
       </Card>
 
-      <Stack direction="horizontal" gap={3} wrap="wrap">
+      <Stack direction="horizontal" gap={3} wrap="wrap" className="ov-stats">
         <Stat label="Active users right now" value={data.online} note="On the site in the last 2 minutes" isLive />
         <Stat label="Total page views ever" value={data.totalViews} note="Since counting started Dec 17, 2026" />
         <Stat label="Total visitors ever" value={data.totalUsers} note="Since counting started Dec 17, 2026" />

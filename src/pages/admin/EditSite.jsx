@@ -139,12 +139,12 @@ export default function EditSite() {
             <Text color="secondary">For example: "Make the Study button on the home page say Practice" or "Add a fun fact about Japan to the home page".</Text>
           </Stack>
         }>
-          {log.map((m, i) => m.from === 'user' ? (
+          {!log.length && !busy ? null : <>{log.map((m, i) => m.from === 'user' ? (
             <ChatMessage key={i} sender="user"><ChatMessageBubble>{m.text}</ChatMessageBubble></ChatMessage>
           ) : m.from === 'bot' ? (
             <ChatMessage key={i} sender="assistant"><ChatMessageBubble variant="ghost"><Markdown>{m.text}</Markdown></ChatMessageBubble></ChatMessage>
           ) : <ChatSystemMessage key={i}>{m.text}</ChatSystemMessage>)}
-          {busy && <ChatSystemMessage>Working…</ChatSystemMessage>}
+          {busy && <ChatSystemMessage>Working…</ChatSystemMessage>}</>}
         </ChatMessageList>
         <div className="ask-composer">
           <ChatComposer onSubmit={send} onStop={() => { stop.current = true; }} isStopShown={busy} isDisabled={false} placeholder="Describe a change"

@@ -109,13 +109,13 @@ export default function ManageAccount({ id, me }) {
                 <Button key={b} size="sm" variant={badges.includes(b) ? 'primary' : 'secondary'} label={b} icon={badges.includes(b) ? <Icon icon="check" /> : undefined} onClick={() => toggleBadge(b)} />
               ))}
             </Stack>
-            <Stack direction="horizontal" gap={2} vAlign="end">
+            <Stack direction="horizontal" gap={2} vAlign="end" className="adm-add">
               <TextInput label="Custom badge" value={custom} onChange={setCustom} onEnter={addCustom} placeholder="e.g. Quiz night winner" width={260} />
               <Button variant="secondary" label="Add" onClick={addCustom} isDisabled={!custom.trim()} />
             </Stack>
           </Stack>
           <Divider />
-          <Stack direction="horizontal" gap={2}>
+          <Stack direction="horizontal" gap={2} className="adm-save">
             <Button variant="primary" label="Save changes" onClick={save} isLoading={busy && !file} />
             <Button variant="ghost" label="Undo changes" onClick={load} />
           </Stack>
