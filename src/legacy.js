@@ -17,5 +17,5 @@ export async function loadLegacy() {
   const css = document.createElement('link');
   css.rel = 'stylesheet'; css.href = `${BASE}style.css?v=${V}`;
   document.head.appendChild(css);
-  for (const f of ['continents.js', 'glossary.js', 'app.js', 'fx.js']) await addScript(f);
+  for (const f of ['continents.js', 'glossary.js', 'app.js', 'fx.js', 'mobile.js']) await addScript(f);
 }

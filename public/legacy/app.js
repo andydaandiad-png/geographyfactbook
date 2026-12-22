@@ -98,8 +98,9 @@ function mapBox(el, cfg) {
     }
     if (cfg.zoom) svg.call(zb.transform, d3.zoomIdentity);
   };
-  const zb = d3.zoom().scaleExtent([1, 24]).on('zoom', ev => { zoomK = ev.transform.k; g && g.attr('transform', ev.transform); g && g.selectAll('path.country').attr('stroke-width', .5 / zoomK); });
-  if (cfg.zoom) svg.call(zb);
+  // On a touch screen one finger scrolls the page and two fingers move the map. Once zoomed in, one finger moves it too.
+  const zb = d3.zoom().scaleExtent([1, 24]).filter(ev => ev.type === 'touchstart' ? ev.touches.length > 1 || zoomK > 1.05 : (!ev.ctrlKey || ev.type === 'wheel') && !ev.button).on('zoom', ev => { zoomK = ev.transform.k; svg.style('touch-action', zoomK > 1.05 ? 'none' : 'pan-x pan-y'); g && g.attr('transform', ev.transform); g && g.selectAll('path.country').attr('stroke-width', .5 / zoomK); });
+  if (cfg.zoom) svg.call(zb).style('touch-action', 'pan-x pan-y');
   const ro = new ResizeObserver(draw); ro.observe(el); onClean(() => ro.disconnect());
   return { zoomBy: k => svg.transition().duration(300).call(zb.scaleBy, k), reset: () => svg.transition().duration(300).call(zb.transform, d3.zoomIdentity), redraw: draw, set(c) { Object.assign(cfg, c); draw(); } };
 }
@@ -455,7 +456,7 @@ function globe(el, live) {
     paint();
   };
   const paint = () => { proj.rotate(rot); sea.attr('d', path); grat.attr('d', path); land.attr('d', path); };
-  svg.call(d3.drag().on('start', () => { spin = false; }).on('drag', e => { const k = 75 / proj.scale(); rot = [rot[0] + e.dx * k * 3, Math.max(-80, Math.min(80, rot[1] - e.dy * k * 3)), 0]; paint(); }).on('end', () => setTimeout(() => spin = true, 2500)));
+  svg.call(d3.drag().on('start', () => { spin = false; }).on('drag', e => { const k = 75 / proj.scale(); rot = [rot[0] + e.dx * k * 3, Math.max(-80, Math.min(80, rot[1] - e.dy * k * 3)), 0]; paint(); }).on('end', () => setTimeout(() => spin = true, 2500))).style('touch-action', 'pan-y');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let lean = 0; const t = d3.timer(() => { if (!proj || reduce) return; const m = window.__m || [0, 0]; const target = m[1] * -18; lean += (target - lean) * .05; if (spin) rot[0] += .18 + m[0] * .25; const r1 = rot[1]; rot[1] = Math.max(-80, Math.min(80, r1 + (lean - (rot._l || 0)))); rot._l = lean; paint(); });
   const ro = new ResizeObserver(size); ro.observe(el);
@@ -464,7 +465,7 @@ function globe(el, live) {
 
 /* ================= EXPLORE ================= */
 function viewExplore(live) {
-  app.innerHTML = `<h1>Explore the world</h1><p class="mute" style="font-size:18px">Click any country on the map, or pick a continent. Scroll or pinch to zoom.</p>
+  app.innerHTML = `<h1>Explore the world</h1><p class="mute" style="font-size:18px">${matchMedia('(pointer:coarse)').matches ? 'Tap any country on the map, or pick a continent. Pinch to zoom.' : 'Click any country on the map, or pick a continent. Scroll or pinch to zoom.'}</p>
   <div class="legend">${CONT.map(c => `<a href="#continent-${c.id}"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</a>`).join('')}</div>
   <div class="fig explore-map" id="emap"><div class="zoomctl"><button aria-label="Zoom in" id="zin">+</button><button aria-label="Zoom out" id="zout">−</button><button aria-label="Reset zoom" id="zr"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></svg></button></div></div>
   <section class="sec"><h2 style="margin-bottom:16px">Continents &amp; oceans</h2><div class="row">${CONT.map(c => `<a class="chip" href="#continent-${c.id}"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</a>`).join('')}<a class="chip" href="#oceans">Oceans</a></div></section>
@@ -1288,7 +1289,7 @@ function modal(html, bind) {
   const m = $('#modal'); const mc = $('#modalc'); mc.classList.remove('wide'); mc.onclick = null; mc.innerHTML = html; m.classList.add('show');
   const close = () => m.classList.remove('show');
   m.onclick = e => { if (e.target === m || e.target.closest('[data-close]')) close(); };
-  bind && bind(close); $('#modalc input')?.focus();
+  bind && bind(close); $('#modalc :is(input[type=text],input[type=search])')?.focus({ preventScroll: true }); mc.scrollTop = 0;
 }
 function saveDeckModal(ccs, kinds, regs = []) {
   const eid = store.get('editDeck', null), dl = decks(), ex = eid && dl.find(y => y.id === eid);
